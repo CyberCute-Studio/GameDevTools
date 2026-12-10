@@ -2038,15 +2038,16 @@ func TestPrepareNeverOverwritesASource(t *testing.T) {
 
 // TestValidateName pins which output names a user may give a source
 // (RSZ-031): any name a file may have once its extension follows, of up to
-// MaxNameLength UTF-16 code units, and none with a control character or a
-// character Windows forbids in a file name.
+// MaxNameLength UTF-16 code units, DEL included, and none with a character
+// Windows forbids in a file name: a control character below 0x20 or one of
+// \ / : * ? " < > |.
 func TestValidateName(t *testing.T) {
-	for _, name := range []string{"hero", "map.tiles", "hero ", " hero", "hero.", "..", "Ünïcode 精灵", "NUL", strings.Repeat("a", MaxNameLength), strings.Repeat("😀", MaxNameLength/2)} {
+	for _, name := range []string{"hero", "map.tiles", "hero ", " hero", "hero.", "..", "Ünïcode 精灵", "NUL", "a\x7f", strings.Repeat("a", MaxNameLength), strings.Repeat("😀", MaxNameLength/2)} {
 		if err := ValidateName(name); err != nil {
 			t.Errorf("ValidateName(%q) = %v", name, err)
 		}
 	}
-	for _, name := range []string{"a/b", `a\b`, "a:b", "a*", "a?", `a"`, "a<", "a>", "a|b", "a\x00", "a\tb", "a\x1f", "a\x7f"} {
+	for _, name := range []string{"a/b", `a\b`, "a:b", "a*", "a?", `a"`, "a<", "a>", "a|b", "a\x00", "a\tb", "a\x1f"} {
 		if err := ValidateName(name); !errors.Is(err, ErrNameCharacter) {
 			t.Errorf("ValidateName(%q) = %v, want ErrNameCharacter", name, err)
 		}

@@ -979,6 +979,7 @@ func TestShellPinsThePrimaryActionWhileScrolled(t *testing.T) {
 	// Focused by a click on the part below the band, the control stays under
 	// the pointer.
 	pressed := pressedOn
+	t.Cleanup(func() { pressedOn = pressed })
 	pressedOn = func(control windows.Handle) bool { return control == beneath.Handle() }
 	procSendMessageW.Call(uintptr(shell.hwnd), wmCommand, uintptr(207)|uintptr(bnSetFocusNotification)<<16, uintptr(beneath.Handle()))
 	pressedOn = pressed
@@ -1005,5 +1006,108 @@ func TestShellPinsThePrimaryActionWhileScrolled(t *testing.T) {
 	}
 	if clip := shell.clipped[shell.title]; clip != (bandClip{}) {
 		t.Fatalf("the title kept its clip %+v once the band was gone", clip)
+	}
+}
+
+// TestScrollPageIsThePartBelowTheBand pins a page of scrolling: the part of
+// the client area below the band, and still a line, or the whole client area
+// where that is shorter, in a window hardly taller than the band.
+func TestScrollPageIsThePartBelowTheBand(t *testing.T) {
+	for _, test := range []struct{ height, band, want int32 }{
+		{height: 600, band: 60, want: 540},
+		{height: 600, band: 0, want: 600},
+		{height: 90, band: 60, want: 40},
+		{height: 60, band: 60, want: 40},
+		{height: 50, band: 60, want: 40},
+		{height: 30, band: 60, want: 30},
+		{height: 0, band: 60, want: 1},
+	} {
+		if got := scrollPage(test.height, test.band, 40); got != test.want {
+			t.Errorf("scrollPage(%d, %d, 40) = %d, want %d", test.height, test.band, got, test.want)
+		}
+	}
+}
+
+// actionFeedbackView names the control where the primary action's outcome is
+// shown, laid out at the top of the module, as the Image Resizer's job
+// section is.
+type actionFeedbackView struct {
+	availabilityView
+	feedback *ui.Label
+}
+
+func (v *actionFeedbackView) NativeLayout(x, y, width int32, scale func(int32) int32, measure func(string, int32) int32) {
+	v.availabilityView.NativeLayout(x, y, width, scale, measure)
+	if v.feedback != nil {
+		v.feedback.Move(x, y, width, 40)
+	}
+}
+
+func (v *actionFeedbackView) NativeActionFeedback() windows.Handle { return v.feedback.Handle() }
+
+// TestShellShowsThePinnedActionsFeedback pins that the primary action pressed
+// where the band pins it, with the control that shows its outcome scrolled
+// out of the window above, scrolls that control into view, just below the
+// band, so a refusal is seen where it is explained.
+func TestShellShowsThePinnedActionsFeedback(t *testing.T) {
+	native := &actionFeedbackView{availabilityView: availabilityView{recordingNativeView: recordingNativeView{height: 2000}, available: true}}
+	shell := newCommandTestShell(t, native)
+	navigator := core.NewNavigator()
+	if err := navigator.Register(actionTestModule{}); err != nil {
+		t.Fatal(err)
+	}
+	shell.navigator = navigator
+	feedback, err := ui.NewLabel(shell.hwnd, "Outcome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	native.feedback = feedback
+	shell.action.SetText("Act")
+	shell.layout()
+	shell.setScrollPosition(1000)
+	clientBounds := func(control windows.Handle) rect {
+		var bounds rect
+		procGetWindowRect.Call(uintptr(control), uintptr(unsafe.Pointer(&bounds)))
+		procMapWindowPoints.Call(0, uintptr(shell.hwnd), uintptr(unsafe.Pointer(&bounds)), 2)
+		return bounds
+	}
+	if !shell.pinned || clientBounds(feedback.Handle()).Bottom > 0 {
+		t.Fatalf("scrolled: pinned %v, the outcome at %+v; want it pinned with the outcome above the window", shell.pinned, clientBounds(feedback.Handle()))
+	}
+	shellWindowProc(shell.hwnd, wmCommand, uintptr(actionCommand), 0)
+	if native.actions != 1 {
+		t.Fatalf("%d actions, want 1", native.actions)
+	}
+	if top := clientBounds(feedback.Handle()).Top; !shell.pinned || top != shell.bandBottom {
+		t.Fatalf("after the action: pinned %v, the outcome's top at %d; want it just below the band, at %d", shell.pinned, top, shell.bandBottom)
+	}
+}
+
+// TestShellKeepsTheScrollPositionDuringAClick pins that a relayout while a
+// mouse button is held in the client area, as a field's commit when a click
+// takes the focus from it makes, keeps the scroll position, though the
+// content shrank: the controls stay under the pointer until the click ends.
+// The next relayout after it gives the content its own height again.
+func TestShellKeepsTheScrollPositionDuringAClick(t *testing.T) {
+	native := &recordingNativeView{height: 2000}
+	shell := newCommandTestShell(t, native)
+	shell.layout()
+	shell.setScrollPosition(1 << 20)
+	bottom := shell.scrollY
+	if bottom <= 0 {
+		t.Fatalf("the view did not scroll: position %d", bottom)
+	}
+	pressed := pressedInClient
+	t.Cleanup(func() { pressedInClient = pressed })
+	pressedInClient = func(windows.Handle) bool { return true }
+	native.height = 1900
+	shell.layout()
+	if shell.scrollY != bottom {
+		t.Fatalf("a relayout during a click moved the view from %d to %d", bottom, shell.scrollY)
+	}
+	pressedInClient = func(windows.Handle) bool { return false }
+	shell.layout()
+	if want := bottom - 100; shell.scrollY != want {
+		t.Fatalf("the relayout after the click left the view at %d, want %d", shell.scrollY, want)
 	}
 }

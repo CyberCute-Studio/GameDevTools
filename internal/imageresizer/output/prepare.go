@@ -352,11 +352,11 @@ func ValidateFolder(folder string) error {
 const MaxNameLength = maxNameLength - 4
 
 // ValidateName checks an output name the user gave a source (Source.Name): a
-// base file name, without an extension, that is not empty, holds no control
-// character and none of the characters Windows forbids in a file name — the
-// separators \ and /, which would name another folder, the colon, which NTFS
-// reads as naming a stream of a file, and * ? " < > | — and leaves room for
-// the extension within MaxNameLength. Windows keeps every other name as
+// base file name, without an extension, that is not empty, holds none of the
+// characters Windows forbids in a file name — the control characters below
+// 0x20, the separators \ and /, which would name another folder, the colon,
+// which NTFS reads as naming a stream of a file, and * ? " < > | — and leaves
+// room for the extension within MaxNameLength. Windows keeps every other name as
 // written once an extension follows it: a trailing space or period is then
 // inside the name, and a name Windows opens as a device, as Windows 10 opens
 // NUL.png, is planned as taken, with ReasonDevice, as a source's own name is.
@@ -365,7 +365,7 @@ func ValidateName(name string) error {
 		return errors.New("the output name is empty")
 	}
 	for _, character := range name {
-		if character < 0x20 || character == 0x7f || strings.ContainsRune(`\/:*?"<>|`, character) {
+		if character < 0x20 || strings.ContainsRune(`\/:*?"<>|`, character) {
 			return ErrNameCharacter
 		}
 	}

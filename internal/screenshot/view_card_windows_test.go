@@ -48,7 +48,9 @@ func showViewOffScreen(t *testing.T, view *NativeView) {
 	procViewTestShowWindow.Call(uintptr(view.parent), swShowNoActivate)
 	view.status.Move(10, 20, 200, 60)
 	view.shortcut.Error.Move(10, 90, 200, 40)
-	view.windowAtPoint = func(int32, int32) uintptr { return uintptr(view.status.Handle()) }
+	// Over a label, which lets the pointer through, the window found is the
+	// main window, nothing covering the view's controls.
+	view.windowAtPoint = func(int32, int32) uintptr { return uintptr(view.parent) }
 	view.NativeShow(true)
 	if !view.statusVisible() {
 		t.Fatal("the test view is not visible")
@@ -551,9 +553,12 @@ func TestShortcutCaptureGoesOnTheCardOnceTheViewIsCovered(t *testing.T) {
 }
 
 // TestControlCoveredChecksAlongTheControl pins which points are asked about and
-// how the answers are read: the view's own controls do not cover the status
-// area, and another top-level window or no window over any point asked about
-// does, including a narrow window between the corners and the center.
+// how the answers are read: the status area itself and the main window, which
+// a label lets the pointer through to, do not cover the status area, and
+// another top-level window, another control of the main window — as the band
+// the shell pins its primary action on while the view is scrolled — or no
+// window over any point asked about does, including a narrow window between
+// the corners and the center.
 func TestControlCoveredChecksAlongTheControl(t *testing.T) {
 	view, _, _ := newCardTestView(t)
 	offScreen := int32(-20000)
@@ -587,7 +592,11 @@ func TestControlCoveredChecksAlongTheControl(t *testing.T) {
 	}
 
 	other := uintptr(newViewTestParent(t))
-	for _, answer := range []uintptr{other, 0} {
+	band, err := ui.NewPanel(view.parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, answer := range []uintptr{other, uintptr(band.Handle()), 0} {
 		for _, covered := range points {
 			view.windowAtPoint = func(x, y int32) uintptr {
 				if x == covered[0] && y == covered[1] {

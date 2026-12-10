@@ -63,8 +63,10 @@ func TestNativeViewNamesTheSelectedImagesOutput(t *testing.T) {
 		t.Fatalf("a refused name replaced %q with %q", "hero", got)
 	}
 	selectRow(view, 1)
-	if got := view.status.Text(); !strings.Contains(got, "The output file name typed for a.png was not kept") {
-		t.Fatalf("status after moving on from a refused name = %q", got)
+	// The warning says why, not how to correct the field, which now edits
+	// another image's name.
+	if got, want := view.status.Text(), "Warning: "+fmt.Sprintf(ui.OutputNameNotApplied, "a.png", ui.OutputNameCharactersCause); got != want {
+		t.Fatalf("status after moving on from a refused name = %q, want %q", got, want)
 	}
 	if view.outputName.Edit.Text() != "" || view.outputName.Error.Text() != "" {
 		t.Fatalf("field for b.png: text %q, message %q", view.outputName.Edit.Text(), view.outputName.Error.Text())
@@ -368,4 +370,53 @@ func TestNativeViewMakesNoPreviewWhileAJobRuns(t *testing.T) {
 	if got := view.preview.Text(); got != "Preview of b.png" {
 		t.Fatalf("preview text once the job ended = %q", got)
 	}
+}
+
+// TestNativeViewJobWaitsForTheCancelledPreview pins that a job decodes nothing
+// until the preview it cancelled as it started has stopped (NFR-014), as a
+// preview past its last read of its source stops only once its decode is
+// done, and that the job then runs.
+func TestNativeViewJobWaitsForTheCancelledPreview(t *testing.T) {
+	view, dispatcher := newSourcesTestView(t)
+	directory := sourceDir(t, view)
+	decoding := make(chan string, 4)
+	finish := make(chan struct{})
+	usePreviews(view, func(ctx context.Context, path string) (*image.NRGBA, error) {
+		decoding <- path
+		// The decode reads nothing more, so it does not see the
+		// cancellation until it is done.
+		<-finish
+		return nil, errors.New("decoded after the cancellation")
+	})
+	view.NativeDropFiles([]string{writeViewSource(t, directory, "a.png")})
+	settle(t, view, dispatcher)
+	ran := make(chan struct{})
+	view.run = func(ctx context.Context, request job.Request, observe func(job.Event)) (job.Summary, error) {
+		close(ran)
+		return job.Summary{Items: make([]job.Status, len(request.Inputs))}, nil
+	}
+	selectRow(view, 0)
+	select {
+	case <-decoding:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the preview was not made")
+	}
+
+	view.NativeAction()
+	if view.active == nil {
+		t.Fatalf("no job started: %q", view.jobStatus.Text())
+	}
+	select {
+	case <-ran:
+		t.Fatal("the job ran while the preview it cancelled was still decoding")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(finish)
+	select {
+	case <-ran:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the job did not run once the cancelled preview stopped")
+	}
+	drainJob(t, view, dispatcher)
+	waitJobDone(t, view)
 }

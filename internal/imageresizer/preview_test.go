@@ -50,7 +50,9 @@ func TestParseOutputName(t *testing.T) {
 		{input: "<tag>", refusal: ui.OutputNameCharacters},
 		{input: "a|b", refusal: ui.OutputNameCharacters},
 		{input: "tab\there", refusal: ui.OutputNameCharacters},
-		{input: "del\x7f", refusal: ui.OutputNameCharacters},
+		// Windows takes DEL in a file name, as it does every character but
+		// those below 0x20 and the nine it forbids.
+		{input: "del\x7f", want: "del\x7f"},
 	} {
 		got, err := ParseOutputName(test.input)
 		switch {
@@ -203,6 +205,73 @@ func TestPreviewerSetsAsideAPreviewThatDoesNotStop(t *testing.T) {
 		t.Fatalf("the preview set aside delivered %+v", result)
 	case <-time.After(200 * time.Millisecond):
 	}
+}
+
+// TestPreviewerStoppedFollowsThePreviewBeingMade pins what a resize job waits
+// on as it starts (NFR-014): Stopped is closed while no preview is being made,
+// stays open while one is, cancelled or not, and is closed once the cancelled
+// preview returns, or once its worker is set aside when it does not.
+func TestPreviewerStoppedFollowsThePreviewBeingMade(t *testing.T) {
+	started := make(chan string, 8)
+	release := map[string]chan struct{}{"slow": make(chan struct{}), "blocked": make(chan struct{})}
+	produce := func(ctx context.Context, path string) (*image.NRGBA, error) {
+		started <- path
+		// Neither observes its cancellation, as a decode past its last read
+		// and a read blocked in the operating system do not.
+		<-release[path]
+		return nil, errors.New("stopped")
+	}
+	previews := newPreviewer(produce, func(previewResult) {})
+	// The slow preview stops well within the previewer's patience.
+	previews.patience = time.Minute
+	defer previews.Close()
+	closed := func(stopped <-chan struct{}) bool {
+		select {
+		case <-stopped:
+			return true
+		default:
+			return false
+		}
+	}
+	if !closed(previews.Stopped()) {
+		t.Fatal("Stopped is open while no preview was ever made")
+	}
+
+	previews.Request(1, "slow")
+	if got := <-started; got != "slow" {
+		t.Fatalf("made the preview of %q, want slow", got)
+	}
+	stopped := previews.Stopped()
+	if closed(stopped) {
+		t.Fatal("Stopped is closed while a preview is being made")
+	}
+	previews.Cancel()
+	if closed(stopped) || closed(previews.Stopped()) {
+		t.Fatal("Stopped is closed as the preview is cancelled, before it stops")
+	}
+	close(release["slow"])
+	select {
+	case <-stopped:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Stopped stayed open once the cancelled preview returned")
+	}
+
+	previews.Request(2, "blocked")
+	if got := <-started; got != "blocked" {
+		t.Fatalf("made the preview of %q, want blocked", got)
+	}
+	stopped = previews.Stopped()
+	previews.patience = 50 * time.Millisecond
+	previews.Cancel()
+	select {
+	case <-stopped:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Stopped stayed open once the preview that did not stop was set aside")
+	}
+	if !closed(previews.Stopped()) {
+		t.Fatal("Stopped is open once the preview being made was set aside")
+	}
+	close(release["blocked"])
 }
 
 // TestMakePreviewFitsTheSource pins the preview's picture (RSZ-051): a large

@@ -354,7 +354,12 @@ const (
 	OutputNameTooLong    = "Shorten the name so that it fits in a file name with its extension: at most %d characters, fewer for a name with emoji or other characters that count as two."
 	OutputNameSaved      = "%s will be saved as %s, with the output format's extension."
 	OutputNameCleared    = "%s will be saved under its own name."
-	OutputNameNotApplied = "The output file name typed for %s was not kept: %v"
+	// OutputNameNotApplied says that text the Output file name field refused
+	// was not kept as the field moved on to another image, with why:
+	// OutputNameCharactersCause or OutputNameTooLongCause.
+	OutputNameNotApplied      = "The output file name typed for %s was not kept, as %s. Select the image again to name its output."
+	OutputNameCharactersCause = `it contains \ / : * ? " < > | or a control character`
+	OutputNameTooLongCause    = "it is too long for a file name"
 
 	// The preview beside the source list shows the first selected image, or
 	// one of these in its place.

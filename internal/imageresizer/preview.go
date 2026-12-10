@@ -131,12 +131,22 @@ type previewer struct {
 	serving, workers uint64
 	// cancel cancels the preview the serving worker is making, or is nil
 	// while it makes none; making numbers that preview among those started,
-	// counted by made, and stopping is set once it is cancelled.
+	// counted by made, and stopping is set once it is cancelled. stopped is
+	// closed once that preview returns or its worker is set aside, and is nil
+	// while none is being made (Stopped).
 	cancel       context.CancelFunc
 	making, made uint64
 	stopping     bool
+	stopped      chan struct{}
 	closed       bool
 }
+
+// noPreview is the channel Stopped returns while no preview is being made.
+var noPreview = func() chan struct{} {
+	idle := make(chan struct{})
+	close(idle)
+	return idle
+}()
 
 func newPreviewer(produce previewFunc, deliver func(previewResult)) *previewer {
 	return &previewer{produce: produce, deliver: deliver, patience: previewPatience}
@@ -166,6 +176,22 @@ func (p *previewer) Cancel() {
 	defer p.mu.Unlock()
 	p.next = nil
 	p.stopLocked()
+}
+
+// Stopped returns a channel that is closed once no preview is being made: at
+// once while none is, or once the one being made returns or, cancelled, has
+// its worker set aside, within patience. A resize job cancels the preview
+// being made as it starts and waits on this, off the GUI thread, before it
+// decodes anything, so the preview does not decode beside the job's own
+// images, whose memory budget leaves no room for it (NFR-014). A worker set
+// aside keeps what its preview had allocated, as previewer describes.
+func (p *previewer) Stopped() <-chan struct{} {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.stopped == nil {
+		return noPreview
+	}
+	return p.stopped
 }
 
 // Close cancels the preview being made and stops the worker once it returns;
@@ -214,7 +240,8 @@ func (p *previewer) setAside(worker, making uint64) {
 	if p.closed || p.serving != worker || p.making != making {
 		return
 	}
-	p.serving, p.making, p.cancel, p.stopping = 0, 0, nil, false
+	close(p.stopped)
+	p.serving, p.making, p.cancel, p.stopping, p.stopped = 0, 0, nil, false, nil
 	if p.next != nil {
 		p.startLocked()
 	}
@@ -240,13 +267,14 @@ func (p *previewer) run(worker uint64) {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		p.made++
-		p.making, p.cancel, p.stopping = p.made, cancel, false
+		p.making, p.cancel, p.stopping, p.stopped = p.made, cancel, false, make(chan struct{})
 		p.mu.Unlock()
 		picture, err := p.produce(ctx, request.path)
 		p.mu.Lock()
 		current := ctx.Err() == nil && !p.closed
 		if p.serving == worker {
-			p.making, p.cancel, p.stopping = 0, nil, false
+			close(p.stopped)
+			p.making, p.cancel, p.stopping, p.stopped = 0, nil, false, nil
 		}
 		p.mu.Unlock()
 		cancel()

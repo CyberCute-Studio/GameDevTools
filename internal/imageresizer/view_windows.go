@@ -1212,7 +1212,7 @@ func (n *NativeView) bindOutputName(id uint64) {
 func (n *NativeView) unbindOutputName() (notice ui.Notice, dropped bool) {
 	if err := n.commitOutputName(false); err != nil {
 		if index, ok := n.inventory.IndexOf(n.nameFor); ok {
-			notice = ui.Notice{Kind: ui.NoticeWarning, Message: fmt.Sprintf(ui.OutputNameNotApplied, n.inventory.Item(index).Name, err)}
+			notice = ui.Notice{Kind: ui.NoticeWarning, Message: fmt.Sprintf(ui.OutputNameNotApplied, n.inventory.Item(index).Name, outputNameCause(err))}
 			dropped = true
 		}
 	}
@@ -1272,8 +1272,9 @@ func (n *NativeView) commitOutputName(announce bool) error {
 // be resized, the preview says so instead. A resize job decodes its images
 // within a memory budget of its own, which a preview decoded beside them
 // would exceed (NFR-014), so while one runs no preview is made: one being
-// made is cancelled, and the preview says it follows the job, which shows
-// the selection again once it ends (finishJob).
+// made is cancelled, and the job waits for it to stop (runJob), and the
+// preview says it follows the job, which shows the selection again once it
+// ends (finishJob).
 func (n *NativeView) refreshPreview(selection []int) {
 	message := ui.PreviewNoSelection
 	if len(selection) > 0 {

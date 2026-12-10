@@ -199,6 +199,16 @@ type nativeActionHandler interface {
 	NativeAction()
 }
 
+// nativeActionFeedback is implemented by module views that show what became
+// of their primary action in a control of their own, such as the Image
+// Resizer's job section, which explains every refusal of Start Resize. The
+// action pinned on the band can be pressed with that control scrolled
+// beneath the band or out of the window (APP-009), so once the action has
+// run the shell scrolls the control into view, as it does a focused one.
+type nativeActionFeedback interface {
+	NativeActionFeedback() windows.Handle
+}
+
 // nativeActionAvailability is implemented by module views whose primary
 // action is unavailable for a while, such as Start Resize while a resize job
 // runs. The shell disables the primary action button while the view reports
@@ -760,6 +770,30 @@ func (s *nativeShell) announceModuleNotice() {
 // are read as of the message being handled, the press that is focusing it.
 // Tests substitute it.
 var pressedOn = func(control windows.Handle) bool {
+	var bounds rect
+	if r, _, _ := procGetWindowRect.Call(uintptr(control), uintptr(unsafe.Pointer(&bounds))); r == 0 {
+		return false
+	}
+	return pressedWithin(bounds)
+}
+
+// pressedInClient reports whether a mouse button is held down with the
+// pointer in the window's client area, as while a click on one of its
+// controls is being made, read as pressedOn reads it. A press on the frame,
+// as while the window is being resized, or on the scroll bar is not in the
+// client area. Tests substitute it.
+var pressedInClient = func(window windows.Handle) bool {
+	var client rect
+	if r, _, _ := procGetClientRect.Call(uintptr(window), uintptr(unsafe.Pointer(&client))); r == 0 {
+		return false
+	}
+	procMapWindowPoints.Call(uintptr(window), 0, uintptr(unsafe.Pointer(&client)), 2)
+	return pressedWithin(client)
+}
+
+// pressedWithin reports whether a mouse button is held down with the pointer
+// within bounds, in screen coordinates, both as of the message being handled.
+func pressedWithin(bounds rect) bool {
 	held := false
 	for _, button := range []uintptr{vkLButton, vkRButton, vkMButton} {
 		if state, _, _ := procGetKeyState.Call(button); int16(state) < 0 {
@@ -767,10 +801,6 @@ var pressedOn = func(control windows.Handle) bool {
 		}
 	}
 	if !held {
-		return false
-	}
-	var bounds rect
-	if r, _, _ := procGetWindowRect.Call(uintptr(control), uintptr(unsafe.Pointer(&bounds))); r == 0 {
 		return false
 	}
 	// GetMessagePos packs the pointer's screen coordinates as two signed
@@ -1040,10 +1070,20 @@ func (s *nativeShell) layout() {
 		note:         measureModuleText(s.noteText(), basePlan.contentWidth),
 		moduleHeight: moduleHeight,
 	})
+	// A relayout in the middle of a click keeps the scroll position, as a
+	// field that commits its text when a click takes the focus from it, and
+	// shows a shorter notice, makes: content that shrank would clamp the
+	// position and move every control from under the pointer before the click
+	// ends, and a list box would extend its selection to the row then under
+	// the pointer. The range shrinks at the next relayout after it.
+	virtualHeight := plan.virtualHeight
+	if s.scrollY > 0 && pressedInClient(s.hwnd) {
+		virtualHeight = max(virtualHeight, s.scrollY+client.Bottom)
+	}
 	info := scrollInfo{
 		CbSize: uint32(unsafe.Sizeof(scrollInfo{})),
 		FMask:  sifRange | sifPage | sifPos,
-		NMax:   max(int32(0), plan.virtualHeight-1),
+		NMax:   max(int32(0), virtualHeight-1),
 		NPage:  uint32(max(int32(0), client.Bottom)),
 		NPos:   s.scrollY,
 	}
@@ -1396,11 +1436,7 @@ func (s *nativeShell) scroll(request uint16) {
 		return
 	}
 	position := info.NPos
-	// A page is the part of the window the content shows in, which the
-	// pinned primary action's band shortens, so paging skips nothing. It is
-	// shortened whether or not the action is pinned now, as a page down that
-	// pins it would otherwise put the band over rows never shown.
-	page := max(1, int32(info.NPage)-s.bandHeight)
+	page := scrollPage(int32(info.NPage), s.bandHeight, s.scale(40))
 	switch request {
 	case sbLineUp:
 		position -= s.scale(40)
@@ -1420,6 +1456,17 @@ func (s *nativeShell) scroll(request uint16) {
 		return
 	}
 	s.setScrollPosition(position)
+}
+
+// scrollPage returns how far a page of scrolling moves the content of a
+// client area height pixels high: the part of it the content shows in, which
+// the pinned primary action's band, band pixels high, shortens, so paging
+// skips nothing. It is shortened whether or not the action is pinned now, as
+// a page down that pins it would otherwise put the band over rows never
+// shown. In a window hardly taller than the band, a page is still a line,
+// line pixels, or the whole client area where that is shorter.
+func scrollPage(height, band, line int32) int32 {
+	return max(height-band, min(height, line), 1)
 }
 
 func (s *nativeShell) ensureControlVisible(control windows.Handle) {
@@ -1883,6 +1930,9 @@ func shellWindowProc(hwnd windows.Handle, message uint32, wParam uintptr, lParam
 				if handler, actionable := native.(nativeActionHandler); actionable {
 					handler.NativeAction()
 					shell.layout()
+					if feedback, shows := native.(nativeActionFeedback); shows {
+						shell.ensureControlVisible(feedback.NativeActionFeedback())
+					}
 					return 0
 				}
 			}

@@ -483,3 +483,17 @@ func ParseOutputName(input string) (string, error) {
 	}
 	return name, nil
 }
+
+// outputNameCause says in a few words why ParseOutputName refused a name, for
+// the warning that the refused text was not kept once the Output file name
+// field moved on to another image: the refusal's own advice is about the
+// field's text, which the field no longer shows.
+func outputNameCause(err error) string {
+	switch {
+	case errors.Is(err, errOutputNameCharacters):
+		return ui.OutputNameCharactersCause
+	case errors.Is(err, errOutputNameLength):
+		return ui.OutputNameTooLongCause
+	}
+	return err.Error()
+}
