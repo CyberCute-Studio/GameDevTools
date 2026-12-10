@@ -5,6 +5,7 @@ package imageresizer
 import (
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"strings"
 	"testing"
@@ -248,5 +249,114 @@ func TestNativeViewPreviewSaysWhenItCannotBeMade(t *testing.T) {
 	view.applyPreview(delivery.next(t))
 	if got := view.preview.Message(); got != ui.PreviewUnavailable {
 		t.Fatalf("preview that failed = %q", got)
+	}
+}
+
+// TestNativeViewOutputNameKeepsRoomForItsMessage pins that the Output file
+// name field keeps room for two lines of its message, as the JPEG fields do:
+// the field commits as it loses the focus to a click, such as on Remove
+// Selected below it, and a refusal that took new room would move the clicked
+// button from under the pointer before the click ends.
+func TestNativeViewOutputNameKeepsRoomForItsMessage(t *testing.T) {
+	view, dispatcher := newSourcesTestView(t)
+	directory := sourceDir(t, view)
+	view.NativeDropFiles([]string{writeViewSource(t, directory, "a.png")})
+	settle(t, view, dispatcher)
+	selectRow(view, 0)
+	scale := func(value int32) int32 { return value }
+	measure := func(text string, width int32) int32 {
+		if text == "" {
+			return 0
+		}
+		return 40
+	}
+	height := view.NativeHeight(600, scale, measure)
+	typeOutputName(view, "a/b")
+	if view.outputName.Error.Text() == "" {
+		t.Fatal("the name was not refused")
+	}
+	if got := view.NativeHeight(600, scale, measure); got != height {
+		t.Fatalf("height with the refusal = %d, want the %d kept for it", got, height)
+	}
+}
+
+// TestNativeViewAddSaysATypedOutputNameWasNotKept pins that adding images,
+// which rebuilds the list and so lets go of the image the Output file name
+// field edits, says when the text typed there was refused and not kept: the
+// add's own notice follows that warning rather than replacing it. A drop does
+// not move the focus, so the text was not committed before.
+func TestNativeViewAddSaysATypedOutputNameWasNotKept(t *testing.T) {
+	view, dispatcher := newSourcesTestView(t)
+	directory := sourceDir(t, view)
+	view.NativeDropFiles([]string{writeViewSource(t, directory, "a.png")})
+	settle(t, view, dispatcher)
+	selectRow(view, 0)
+	view.outputName.Edit.SetText("what?")
+	view.NativeDropFiles([]string{writeViewSource(t, directory, "b.png")})
+	status := view.status.Text()
+	if !strings.HasPrefix(status, "Warning: The output file name typed for a.png was not kept") || !strings.Contains(status, fmt.Sprintf(ui.ImagesAdded, 1)) {
+		t.Fatalf("status after the add = %q", status)
+	}
+	if got := view.inventory.Item(0).OutputName; got != "" {
+		t.Fatalf("a.png's name = %q, want none", got)
+	}
+	if view.outputName.Edit.Text() != "" || view.outputName.Error.Text() != "" {
+		t.Fatalf("field after the add: text %q, message %q", view.outputName.Edit.Text(), view.outputName.Error.Text())
+	}
+	settle(t, view, dispatcher)
+}
+
+// TestNativeViewMakesNoPreviewWhileAJobRuns pins that no preview is decoded
+// beside a resize job's images, which the job decodes within a memory budget
+// of its own (NFR-014): starting a job cancels the preview being made, an
+// image selected while it runs says its preview follows the job, and the
+// preview is made once the job ends.
+func TestNativeViewMakesNoPreviewWhileAJobRuns(t *testing.T) {
+	view, dispatcher := newSourcesTestView(t)
+	directory := sourceDir(t, view)
+	gate := make(chan struct{})
+	delivery := usePreviews(view, func(ctx context.Context, path string) (*image.NRGBA, error) {
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return makePreview(ctx, path)
+	})
+	view.NativeDropFiles([]string{writeViewSource(t, directory, "a.png"), writeViewSource(t, directory, "b.png")})
+	settle(t, view, dispatcher)
+	release := make(chan struct{})
+	view.run = func(ctx context.Context, request job.Request, observe func(job.Event)) (job.Summary, error) {
+		<-release
+		return job.Summary{Items: make([]job.Status, len(request.Inputs))}, nil
+	}
+	selectRow(view, 0)
+	if got := view.preview.Message(); got != ui.PreviewLoading {
+		t.Fatalf("preview before the job = %q", got)
+	}
+
+	view.NativeAction()
+	if view.active == nil {
+		t.Fatalf("no job started: %q", view.jobStatus.Text())
+	}
+	if got := view.preview.Message(); got != ui.PreviewAfterJob || view.previewFor != 0 {
+		t.Fatalf("preview being made as the job started = %q, for item %d", got, view.previewFor)
+	}
+	selectRow(view, 1)
+	if got := view.preview.Message(); got != ui.PreviewAfterJob || view.previewFor != 0 {
+		t.Fatalf("preview of an image selected during the job = %q, for item %d", got, view.previewFor)
+	}
+
+	close(gate)
+	close(release)
+	drainJob(t, view, dispatcher)
+	waitJobDone(t, view)
+	if got := view.preview.Message(); got != ui.PreviewLoading {
+		t.Fatalf("preview once the job ended = %q", got)
+	}
+	result := delivery.next(t)
+	view.applyPreview(result)
+	if got := view.preview.Text(); got != "Preview of b.png" {
+		t.Fatalf("preview text once the job ended = %q", got)
 	}
 }

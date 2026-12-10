@@ -21,6 +21,7 @@ import (
 // the palette holds the system colors, and the buttons draw themselves.
 
 const (
+	wmSize            = 0x0005
 	wmEnable          = 0x000a
 	wmPaint           = 0x000f
 	wmEraseBkgnd      = 0x0014
@@ -1158,7 +1159,7 @@ func drawListItem(item *themeDrawItem) {
 
 // themedControlProc is the subclass of the fields, drop-down lists, and list
 // boxes whose frame or face the theme paints, and of the panels, which take
-// the pointer.
+// the pointer, and image views, each drawn whole again as its size changes.
 func themedControlProc(hwnd windows.Handle, message uint32, wParam uintptr, lParam uintptr) uintptr {
 	control := themed(hwnd)
 	if control == nil || control.previous == 0 {
@@ -1181,11 +1182,22 @@ func themedControlProc(hwnd windows.Handle, message uint32, wParam uintptr, lPar
 		return call()
 	}
 	switch control.role {
-	case rolePanel:
-		// A static control lets the pointer through to the window beneath
-		// it (HTTRANSPARENT), which for a panel is a control it covers.
-		if message == wmNCHitTest {
+	case rolePanel, roleImage:
+		switch {
+		case message == wmNCHitTest && control.role == rolePanel:
+			// A static control lets the pointer through to the window
+			// beneath it (HTTRANSPARENT), which for a panel is a control it
+			// covers.
 			return htClient
+		case message == wmSize:
+			// The static class does not redraw a control whole as its size
+			// changes (CS_HREDRAW, CS_VREDRAW): only the part a larger one
+			// gains is drawn, and nothing of a smaller one. A panel's divider
+			// and an image view's frame and centered content follow its
+			// edges, so each is drawn whole again.
+			r := call()
+			procInvalidateRect.Call(uintptr(hwnd), 0, 0)
+			return r
 		}
 	case roleEdit, roleReadOnly:
 		return fieldProc(hwnd, message, wParam, lParam, call)

@@ -240,7 +240,8 @@ it minimized: click it again once the capture has finished.
    size once checked, and its status. Select a row to see its Full path and
    details. Remove Selected and Clear List change the list, never the files.
    The preview beside the list, or below it in a narrow window, shows the
-   selected image scaled down to fit. To save an image under another name,
+   selected image scaled down to fit; while a resize runs, the preview of an
+   image you select waits until it ends. To save an image under another name,
    select only that image and type the name in Output file name. Section 6 says
    more.
 

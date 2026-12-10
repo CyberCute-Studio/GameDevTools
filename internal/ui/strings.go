@@ -351,7 +351,7 @@ const (
 	SourceListNamedFormat = "%s → %s"
 
 	OutputNameCharacters = `A file name cannot contain \ / : * ? " < > | or control characters. Remove them, or clear the field to keep the source's own name.`
-	OutputNameTooLong    = "Shorten the name to %d characters or fewer, so that it fits in a file name with its extension."
+	OutputNameTooLong    = "Shorten the name so that it fits in a file name with its extension: at most %d characters, fewer for a name with emoji or other characters that count as two."
 	OutputNameSaved      = "%s will be saved as %s, with the output format's extension."
 	OutputNameCleared    = "%s will be saved under its own name."
 	OutputNameNotApplied = "The output file name typed for %s was not kept: %v"
@@ -361,6 +361,7 @@ const (
 	PreviewNoSelection = "No image selected"
 	PreviewChecking    = "Checking image…"
 	PreviewLoading     = "Loading preview…"
+	PreviewAfterJob    = "Preview after resizing"
 	PreviewUnavailable = "No preview available"
 	PreviewDescription = "Preview of %s"
 

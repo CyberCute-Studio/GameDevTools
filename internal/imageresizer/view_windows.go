@@ -535,14 +535,14 @@ func sourcePreviewWidth(width int32, scale func(int32) int32) int32 {
 	return max(int32(1), min(scale(220), (width-scale(8))*2/5))
 }
 
-// outputNameMetrics lays out the Output file name field, whose message, which
-// only a refused name shows, takes only the room it needs.
+// outputNameMetrics lays out the Output file name field with room for two
+// lines of the message a refused name shows, as the JPEG fields keep, or for
+// more when the message needs it. The field commits as it loses the focus to
+// a click, such as on Remove Selected below it, so a refusal that took new
+// room would move the clicked button from under the pointer before the click
+// ends.
 func (n *NativeView) outputNameMetrics(width int32, scale func(int32) int32, measure func(string, int32) int32) ui.DimensionMetrics {
-	metrics := ui.DimensionMetrics{LabelHeight: scale(20), EditHeight: scale(28), Gap: scale(4)}
-	if text := n.outputName.Error.Text(); text != "" {
-		metrics.ErrorHeight = max(scale(20), measure(text, width))
-	}
-	return metrics
+	return ui.DimensionMetrics{LabelHeight: scale(20), EditHeight: scale(28), ErrorHeight: max(scale(40), measure(n.outputName.Error.Text(), width)), Gap: scale(4)}
 }
 
 // buttonColumn returns the left edge and width of the index'th of a row of
@@ -893,6 +893,11 @@ func (n *NativeView) addSources(paths []string) {
 	if n.refuseWhileRunning() {
 		return
 	}
+	// Rebuilding the list clears its selection, and so lets go of the image
+	// the Output file name field edits: a drop does not move the focus, so
+	// its text may not have been applied yet. Text the field refuses is not
+	// kept, which the add's notice then says first.
+	nameNotice, nameDropped := n.unbindOutputName()
 	first := n.inventory.Len()
 	summary := n.inventory.Add(paths)
 	n.refreshSources()
@@ -906,7 +911,11 @@ func (n *NativeView) addSources(paths []string) {
 		n.checked.duplicates = append(n.checked.duplicates, summary.DuplicateOf...)
 	}
 	n.list.Focus()
-	n.showSourceNotice(summarizeAdd(summary))
+	notice := summarizeAdd(summary)
+	if nameDropped {
+		notice = ui.Notice{Kind: ui.NoticeWarning, Message: nameNotice.Message + " " + notice.Message}
+	}
+	n.showSourceNotice(notice)
 }
 
 // showSourceNotice shows a source-list notice and remembers it, so the
@@ -1183,18 +1192,30 @@ func (n *NativeView) bindOutputName(id uint64) {
 	if id == n.nameFor {
 		return
 	}
-	if err := n.commitOutputName(); err != nil {
-		if index, ok := n.inventory.IndexOf(n.nameFor); ok {
-			n.showSourceNotice(ui.Notice{Kind: ui.NoticeWarning, Message: fmt.Sprintf(ui.OutputNameNotApplied, n.inventory.Item(index).Name, err)})
-		}
+	if notice, dropped := n.unbindOutputName(); dropped {
+		n.showSourceNotice(notice)
 	}
 	n.nameFor = id
-	name := ""
 	if index, ok := n.inventory.IndexOf(id); ok {
-		name = n.inventory.Item(index).OutputName
+		n.outputName.Edit.SetText(n.inventory.Item(index).OutputName)
 	}
-	n.outputName.Edit.SetText(name)
+}
+
+// unbindOutputName applies the Output file name field's text to the item the
+// field edits, as bindOutputName does before it moves on, and leaves the field
+// editing none, empty. Text the field refuses is not kept, and the warning
+// that says so is returned with dropped set, for the caller to show.
+func (n *NativeView) unbindOutputName() (notice ui.Notice, dropped bool) {
+	if err := n.commitOutputName(); err != nil {
+		if index, ok := n.inventory.IndexOf(n.nameFor); ok {
+			notice = ui.Notice{Kind: ui.NoticeWarning, Message: fmt.Sprintf(ui.OutputNameNotApplied, n.inventory.Item(index).Name, err)}
+			dropped = true
+		}
+	}
+	n.nameFor = 0
+	n.outputName.Edit.SetText("")
 	n.outputName.Error.SetText("")
+	return notice, dropped
 }
 
 // commitOutputName applies the Output file name field's text, as
@@ -1237,18 +1258,28 @@ func (n *NativeView) commitOutputName() error {
 // Ready image's is made off the GUI thread, which the preview says until it
 // arrives, and is made again only once another image is selected. Without a
 // selection, while the image is being checked, or for an image that cannot
-// be resized, the preview says so instead.
+// be resized, the preview says so instead. A resize job decodes its images
+// within a memory budget of its own, which a preview decoded beside them
+// would exceed (NFR-014), so while one runs no preview is made: one being
+// made is cancelled, and the preview says it follows the job, which shows
+// the selection again once it ends (finishJob).
 func (n *NativeView) refreshPreview(selection []int) {
 	message := ui.PreviewNoSelection
 	if len(selection) > 0 {
 		switch item := n.inventory.Item(selection[0]); item.Status {
 		case StatusReady:
-			if item.ID != n.previewFor {
+			switch {
+			case item.ID == n.previewFor && (n.active == nil || n.preview.Message() != ui.PreviewLoading):
+				// The preview shows the image, says it could not be made,
+				// or is being made while no job runs.
+				return
+			case n.active == nil:
 				n.previewFor = item.ID
 				n.preview.SetMessage(ui.PreviewLoading)
 				n.previews.Request(item.ID, item.Path)
+				return
 			}
-			return
+			message = ui.PreviewAfterJob
 		case StatusChecking:
 			message = ui.PreviewChecking
 		default:

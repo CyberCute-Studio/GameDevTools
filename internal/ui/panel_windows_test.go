@@ -126,6 +126,46 @@ func TestImageViewShowsAPictureOrAMessage(t *testing.T) {
 	}
 }
 
+// TestPanelsAndImageViewsRedrawWholeAsTheyResize pins that a panel and an
+// image view are drawn whole again as their size changes, larger or smaller:
+// the static class would redraw only the part a larger one gains, leaving its
+// old divider or frame edge inside it, and nothing of a smaller one.
+func TestPanelsAndImageViewsRedrawWholeAsTheyResize(t *testing.T) {
+	const rdwUpdateNow = 0x0100
+	withPalette(t, false)
+	parent := newTestParent(t)
+	routeThroughTheme(t, parent)
+	// Windows keeps no repaint pending for a window that is not shown.
+	procShowWindowTest.Call(uintptr(parent), swShowNoActivate)
+	panel, err := NewPanel(parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := NewImageView(parent, "No image selected")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Whatever is still to be drawn is drawn as the test ends, so no repaint
+	// stays pending for the shown window.
+	t.Cleanup(func() { procThemeRedrawWindow.Call(uintptr(parent), 0, 0, rdwUpdateNow|rdwAllChildren) })
+	for _, control := range []struct {
+		name string
+		Control
+		y int32
+	}{{"panel", panel.Control, 0}, {"image view", view.Control, 120}} {
+		control.Move(0, control.y, 100, 60)
+		for _, size := range [][2]int32{{200, 60}, {150, 40}} {
+			procThemeRedrawWindow.Call(uintptr(parent), 0, 0, rdwUpdateNow|rdwAllChildren)
+			control.Move(0, control.y, size[0], size[1])
+			var pending themeRect
+			procTestGetUpdateRect.Call(uintptr(control.Handle()), uintptr(unsafe.Pointer(&pending)), 0)
+			if want := (themeRect{Right: size[0], Bottom: size[1]}); pending != want {
+				t.Errorf("%s resized to %d × %d: %+v is to be drawn again, want all of it", control.name, size[0], size[1], pending)
+			}
+		}
+	}
+}
+
 // TestFitInsideNeverEnlarges pins the size a picture is shown at: as it is
 // when it fits, otherwise scaled down uniformly to the box's binding side,
 // rounded, and at least one pixel.

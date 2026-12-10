@@ -96,9 +96,6 @@ const (
 	// maximized as it is restored.
 	wpfRestoreToMaximized = 0x0002
 
-	// hwndTop is HWND_TOP, which SetWindowPos puts a window first in the
-	// z-order with.
-	hwndTop       = 0
 	swpNoSize     = 0x0001
 	swpNoMove     = 0x0002
 	swpNoZOrder   = 0x0004

@@ -915,7 +915,8 @@ func TestShellRegistersDropsOnlyWhileAvailable(t *testing.T) {
 // controls above the band in the z-order, such as the module's title, are
 // clipped to the part below it; a control given the focus beneath the band is
 // scrolled out from under it; a page is the part of the window below the
-// band; and scrolling back returns the action to its place and hides the band.
+// band, a page that pins the action included; and scrolling back returns the
+// action to its place and hides the band.
 func TestShellPinsThePrimaryActionWhileScrolled(t *testing.T) {
 	const wmNCHitTest, htClient, wsVisible = 0x0084, 1, 0x10000000
 	native := &availabilityView{recordingNativeView: recordingNativeView{height: 2000}, available: true}
@@ -943,6 +944,12 @@ func TestShellPinsThePrimaryActionWhileScrolled(t *testing.T) {
 	natural, _ := clientTop(shell.action.Handle())
 	if _, shown := clientTop(shell.band.Handle()); shown || shell.pinned || natural.Top <= shell.scale(12) {
 		t.Fatalf("unscrolled: action at %d, band shown %v, pinned %v", natural.Top, shown, shell.pinned)
+	}
+	var client rect
+	procGetClientRect.Call(uintptr(shell.hwnd), uintptr(unsafe.Pointer(&client)))
+	shell.scroll(sbPageDown)
+	if !shell.pinned || shell.scrollY+shell.bandBottom != client.Bottom {
+		t.Fatalf("a page down that pins the action scrolled to %d (pinned %v), so the first row shown below the band is %d, want %d, the row after the page shown before", shell.scrollY, shell.pinned, shell.scrollY+shell.bandBottom, client.Bottom)
 	}
 
 	shell.setScrollPosition(1000)
@@ -975,8 +982,6 @@ func TestShellPinsThePrimaryActionWhileScrolled(t *testing.T) {
 	if !shell.pinned {
 		t.Fatal("scrolling the focused control out from under the band unpinned the action")
 	}
-	var client rect
-	procGetClientRect.Call(uintptr(shell.hwnd), uintptr(unsafe.Pointer(&client)))
 	before := shell.scrollY
 	shell.scroll(sbPageUp)
 	if want := before - (client.Bottom - shell.bandBottom); shell.scrollY != want {
