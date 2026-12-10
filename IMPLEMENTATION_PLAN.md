@@ -416,7 +416,7 @@ The manual checks are listed in [docs/testing.md](docs/testing.md#manual-pre-rel
 **Goal:** Add the features the project owner asks for after the first release, each with the pre-release that carries it.
 
 47. **RSZ-10 — Keep the primary action in reach, preview the selected image, and name each output; publish 1.2.0**
-    - **Status:** In Progress | **PR:** — | **Depends on:** REL-05
+    - **Status:** In Progress | **PR:** [#50](https://github.com/CyberCute-Studio/GameDevTools/pull/50) | **Depends on:** REL-05
     - **Requirements:** APP-009, RSZ-031, RSZ-051, AC-R16; RSZ-005, RSZ-023, and UX-003, UX-006 for the new controls.
     - **Deliver:** The shell's primary action pinned on a band at the top of the window, in every module, once its place scrolls out of view, with the tab order unchanged and a control focused beneath the band scrolled out from under it; a preview of the first selected source image beside the source list, below it in a narrow window, made off the GUI thread one at a time; an Output file name field for the one selected image, whose name the row shows, the job's planner uses with the encoded format's extension, and the collision policies treat as a source's own; and the 1.2.0 GitHub pre-release for Windows on Arm, tagged on the merged commit, carrying the arm64 ZIP and its checksum file.
     - **Verify:** Run the whole suite and the package checks; look at both modules scrolled and unscrolled, the preview of PNG, JPEG, transparent, and oriented images, and a renamed output on screen; build the arm64 ZIP from the merged commit twice with identical bytes and pass `scripts/verify-package.ps1` on it on Windows on Arm; publish v1.2.0 and confirm that the published ZIP and checksum file are the ones built.
