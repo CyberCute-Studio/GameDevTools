@@ -81,6 +81,10 @@ something that replaces or discards your work: deleting a preset, replacing
 files, restoring the default settings, or closing with a job running or settings
 not saved.
 
+When the window is too short for the whole view, scroll it with the mouse wheel
+or the scroll bar. Once Start Capture or Start Resize would scroll out of sight,
+it stays at the top of the window, so you can start without scrolling back up.
+
 
 3. Screenshot
 -------------
@@ -235,6 +239,10 @@ it minimized: click it again once the capture has finished.
 2. Review the Source images list. Each row shows the file's name, its upright
    size once checked, and its status. Select a row to see its Full path and
    details. Remove Selected and Clear List change the list, never the files.
+   The preview beside the list, or below it in a narrow window, shows the
+   selected image scaled down to fit. To save an image under another name,
+   select only that image and type the name in Output file name. Section 6 says
+   more.
 
      Ready                  The image can be resized.
      Checking               Its content is still being checked.
@@ -302,8 +310,17 @@ Screenshot_20261123_142530123.png. If that name exists, _2, _3, and so on are
 added. A screenshot never replaces an existing file.
 
 Resized images keep their source's name, with .png or .jpg to match the format.
-When a file with that name already exists in the output folder, your choice
-under "When an output file already exists" decides what happens:
+
+To give one image another name, select only that image in the Source images
+list and type the name in Output file name, without an extension: the format
+still decides .png or .jpg, and a .png, .jpg, or .jpeg you type at the end is
+dropped. The name is kept once you leave the field, and the image's row shows it
+after an arrow. Clear the field to go back to the source's name. A name cannot
+contain \ / : * ? " < > | or control characters; the field says so, and the
+image keeps its earlier name. Names are kept only while the image is listed.
+
+When a file with the output name already exists in the output folder, your
+choice under "When an output file already exists" decides what happens:
 
   Rename (default)  The new file is saved as name_2, name_3, and so on. Nothing
                     existing is touched.
@@ -389,7 +406,8 @@ Main window
   Alt+Down           Open a drop-down list.
 
 Enter in a text field does not start a capture or a job. Start Capture and Start
-Resize come directly after the tool list in the Tab order.
+Resize come directly after the tool list in the Tab order, also while they stay
+at the top of a scrolled window.
 
 Capture toolbar
 

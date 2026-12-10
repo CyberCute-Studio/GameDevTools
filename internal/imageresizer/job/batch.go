@@ -116,6 +116,9 @@ func (s State) Final() bool {
 type Input struct {
 	// Path is the absolute source path, as listed.
 	Path string
+	// Name is the output name the user gave the source, without an
+	// extension, or "" for the source's own (output.Source.Name, RSZ-031).
+	Name string
 	// Info describes the source's content as its content check decoded it:
 	// the format Keep Source Format encodes it in, and the upright
 	// dimensions and decoded memory the job sizes its work by. It is used
@@ -555,7 +558,7 @@ func (b *batch) planRequest() output.Request {
 			request.Protected = append(request.Protected, input.Path)
 			continue
 		}
-		request.Sources = append(request.Sources, output.Source{Path: input.Path, Format: input.Info.Format})
+		request.Sources = append(request.Sources, output.Source{Path: input.Path, Name: input.Name, Format: input.Info.Format})
 	}
 	return request
 }
@@ -808,7 +811,7 @@ func (b *batch) replan(p int) (output.Item, error) {
 	index := b.inputs[p]
 	input := b.request.Inputs[index]
 	request := output.Request{
-		Sources:   []output.Source{{Path: input.Path, Format: input.Info.Format}},
+		Sources:   []output.Source{{Path: input.Path, Name: input.Name, Format: input.Info.Format}},
 		Protected: make([]string, 0, len(b.request.Inputs)+len(b.plan.Items)),
 		Folder:    b.plan.Folder,
 		Format:    b.request.Format,

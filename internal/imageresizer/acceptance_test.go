@@ -796,3 +796,44 @@ func TestAcceptanceR13Cancellation(t *testing.T) {
 	}
 	requireNames(t, out, saved...)
 }
+
+// TestAcceptanceR16OutputNames pins AC-R16: under PNG output, a source given
+// the output name hero is saved as hero.png and one given none keeps its base
+// name, while neither source changes. The name is typed as the Output file
+// name field takes it, with spaces around it and an extension, which
+// ParseOutputName drops, and the row shows it. Running the job again under
+// Rename numbers the name given as it numbers a source's own.
+func TestAcceptanceR16OutputNames(t *testing.T) {
+	root := t.TempDir()
+	paths := []string{
+		writeFixture(t, root, "photo.jpg", fixtureJPEG(t, fixtureFill(40, 20, fixtureRed))),
+		writeFixture(t, root, "icon.png", fixturePNG(t, fixtureFill(40, 20, fixtureBlue))),
+	}
+	before := snapshot(t, paths...)
+	inventory := listSources(t, paths)
+	name, err := ParseOutputName("  hero.JPG ")
+	if err != nil || name != "hero" {
+		t.Fatalf("ParseOutputName = %q, %v; want hero", name, err)
+	}
+	if _, ok := inventory.SetOutputName(inventory.Item(0).ID, name); !ok {
+		t.Fatal("the output name was not given to the listed source")
+	}
+	if got := inventory.Item(0).RowText(); !strings.HasPrefix(got, "photo.jpg → hero — ") {
+		t.Fatalf("named row = %q", got)
+	}
+	out := t.TempDir()
+	options := acceptanceOptions(out, FormatPNG, CollisionRename)
+	selected := acceptancePreset(16, 16, preset.ResizeFit)
+	for run, names := range [][]string{{"hero.png", "icon.png"}, {"hero_2.png", "icon_2.png"}} {
+		result, err := startAcceptance(t, context.Background(), inventory, options, false, selected, nil)
+		if err != nil {
+			t.Fatalf("run %d: %v", run+1, err)
+		}
+		requireItem(t, result, 0, job.StateCompleted, filepath.Join(out, names[0]))
+		requireItem(t, result, 1, job.StateCompleted, filepath.Join(out, names[1]))
+		requireSize(t, names[0], decodeOutput(t, filepath.Join(out, names[0])), 16, 8)
+		requirePixel(t, names[0], decodeOutput(t, filepath.Join(out, names[0])).Pixels, 8, 4, fixtureRed, 12)
+	}
+	requireNames(t, out, "hero.png", "icon.png", "hero_2.png", "icon_2.png")
+	requireUnchanged(t, before)
+}

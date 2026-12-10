@@ -16,9 +16,9 @@ The evidence column names representative checks, not all of them, as `package.Te
 | Kind | Total | Pass | Partial |
 |---|---:|---:|---:|
 | P0 requirements | 127 | 115 | 12 |
-| P1 requirements | 20 | 14 | 6 |
-| Acceptance scenarios | 33 | 29 | 4 |
-| **All** | **180** | **158** | **22** |
+| P1 requirements | 23 | 17 | 6 |
+| Acceptance scenarios | 34 | 30 | 4 |
+| **All** | **184** | **162** | **22** |
 
 PRD section 16 makes every P0 item a release blocker. Every P0 requirement and acceptance scenario below marked Partial stays one until the hardware run, manual check, or fix its Open cell names passes or lands:
 
@@ -42,6 +42,7 @@ SCR-069 is Pass on the project owner's decision that Open Folder opens File Expl
 | APP-006 | P0 | Startup check for a newer GitHub release, only in a release folder | REL-05 | `update.TestLatestPicksTheNewestReleaseForThisArchitecture`, `update.TestLatestGivesUpPromptlyWithoutANetwork`, `update.TestFolderRecognizesOnlyAnExtractedRelease`, `update.TestRelaunchTellsTheNewVersionItFollowsAnUpdate`, `app.TestUpdateWindowStaysHiddenForAQuickCheck`, `app.TestUpdateWindowAppearsForASlowCheck` | Pass |  |
 | APP-007 | P0 | Verified download replaces the folder's files and starts the new version | REL-05 | `update.TestDownloadRefusesAZIPThatFailsItsCheck`, `update.TestStageRefusesWhatAnUpdateDoesNotInstall`, `update.TestInstallReplacesARunningExecutable`, `update.TestInstallAddsNewDocumentsBeforeTheExecutable`, `update.TestInstallWaitsForAProgramHoldingAStagedFile`, `app.TestRunUpdateStepsInstallsANewerRelease`, `app.TestUpdateWindowShowsTheDownloadAndEscapeSkipsIt`, `app.TestUpdateWindowIgnoresSkipOnceTheUpdateHasReturned` | Pass |  |
 | APP-008 | P0 | A failed update leaves a working version and is reported | REL-05 | `update.TestInstallPutsTheRunningVersionBackWhenTheNewOneCannotBePlaced`, `app.TestRunUpdateStepsLeavesTheFolderAsItWasWhenAnUpdateFails`, `app.TestRunUpdateStepsKeepsTheOnlyCopyOfTheRunningVersion`, `app.TestRunUpdateStepsReportsAFolderItCannotWrite` | Pass |  |
+| APP-009 | P1 | The primary action stays in reach while scrolled | RSZ-10 | `app.TestShellPinsThePrimaryActionWhileScrolled`, `ui.TestControlsClipTheirSiblings`, `ui.TestPanelTakesThePointerAndDrawsItsSurface`, `app.TestTabReachesEveryControlInLayoutOrder` | Pass |  |
 
 ## Presets
 
@@ -140,6 +141,7 @@ SCR-069 is Pass on the project owner's decision that Open Folder opens File Expl
 | RSZ-028 | P0 | PNG alpha kept; JPEG flattened on a background | RSZ-01, RSZ-06 | `imageresizer.TestAcceptanceR11PNGAlpha`, `encode.TestJPEGFlattensTransparencyAgainstTheBackground` | Pass |  |
 | RSZ-029 | P0 | JPEG quality 1-100, default 90 | RSZ-01, RSZ-05, RSZ-06 | `imageresizer.TestResizeOptionsValidateBoundaries`, `encode.TestJPEGUsesTheQuality` | Pass |  |
 | RSZ-030 | P0 | Creates the folder and reports write failures | RSZ-05, RSZ-06, QLT-03C | `imageresizer/output.TestPrepareCreatesTheOutputFolder`, `imageresizer/output.TestWriteReportsWriteFailures` | Pass | M11 |
+| RSZ-031 | P1 | Each input can be given its own output name | RSZ-10 | `imageresizer/output.TestPrepareUsesTheOutputNameGiven`, `imageresizer/output.TestValidateName`, `imageresizer.TestParseOutputName`, `imageresizer.TestNativeViewNamesTheSelectedImagesOutput`, `imageresizer.TestNativeViewStartResizeTakesTheTypedOutputName` | Pass |  |
 | RSZ-040 | P0 | Start validates the whole job | RSZ-07, RSZ-08 | `imageresizer.TestNativeViewRefusesJobsThatCannotStart`, `job.TestRunFailsAnInvalidJobBeforeAnything` | Pass |  |
 | RSZ-041 | P0 | GUI stays responsive | RSZ-07, RSZ-08 | `imageresizer.TestNativeViewStaysResponsiveDuringARealJob` | Pass | M12, for confidence only: it failed on the release candidate in 1 of 3 drags, as AC-A04's row says |
 | RSZ-042 | P0 | Progress counts and current file | RSZ-07, RSZ-08 | `imageresizer.TestProgressMessageNamesTheCurrentFile`, `imageresizer.TestNativeViewResizesEveryReadyImageEndToEnd` | Pass |  |
@@ -151,6 +153,7 @@ SCR-069 is Pass on the project owner's decision that Open Folder opens File Expl
 | RSZ-048 | P1 | Open Output Folder action | RSZ-08, REL-02D | `imageresizer.TestNativeViewKeepsOfferingTheLatestResults`, `imageresizer.TestNativeViewShowsAnOpenFailureOutsideTheJobSection`, `ui.TestExplorerDoesNotStartWhileDialogsAreHeld`, `ui.TestExplorerIsNotStartedForAPathGoneDuringAHold` | Pass |  |
 | RSZ-049 | P0 | Re-run re-evaluates collisions and inputs | RSZ-07, RSZ-08 | `job.TestRunRenamesDuplicatesAndReplansOnRerun`, `imageresizer.TestNativeViewRerunsPlanAroundEarlierResults` | Pass |  |
 | RSZ-050 | P1 | Bounded parallelism | RSZ-07 | `job.TestRunBoundsWorkersAndMemory`, `job.TestDefaultWorkersLeaveAProcessorFree` | Pass |  |
+| RSZ-051 | P1 | Preview of the selected input beside the list | RSZ-10 | `imageresizer.TestNativeViewPreviewsTheSelectedImage`, `imageresizer.TestNativeViewPreviewSaysWhenItCannotBeMade`, `imageresizer.TestPreviewerDeliversOnlyTheLatestRequest`, `imageresizer.TestMakePreviewFitsTheSource`, `ui.TestImageViewShowsAPictureOrAMessage` | Pass |  |
 
 ## Settings and local data
 
@@ -253,6 +256,7 @@ SCR-069 is Pass on the project owner's decision that Open Folder opens File Expl
 | AC-R13 | — | Cancellation | RSZ-09 | `imageresizer.TestAcceptanceR13Cancellation` | Pass |  |
 | AC-R14 | — | Write failure | RSZ-09 | `imageresizer.TestAcceptanceR14WriteFailure` | Pass | M11 |
 | AC-R15 | — | Independent presets | RSZ-09 | `preset.TestNativeManagerScreenshotPresetAbsentFromImageResizer` | Pass |  |
+| AC-R16 | — | Output names | RSZ-10 | `imageresizer.TestAcceptanceR16OutputNames` | Pass |  |
 
 ## Shared acceptance
 

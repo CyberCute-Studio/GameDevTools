@@ -96,6 +96,9 @@ const (
 	// maximized as it is restored.
 	wpfRestoreToMaximized = 0x0002
 
+	// hwndTop is HWND_TOP, which SetWindowPos puts a window first in the
+	// z-order with.
+	hwndTop       = 0
 	swpNoSize     = 0x0001
 	swpNoMove     = 0x0002
 	swpNoZOrder   = 0x0004
@@ -147,6 +150,7 @@ var (
 	procDefWindowProcW                = user32.NewProc("DefWindowProcW")
 	procDestroyWindow                 = user32.NewProc("DestroyWindow")
 	procSetWindowPos                  = user32.NewProc("SetWindowPos")
+	procSetWindowRgn                  = user32.NewProc("SetWindowRgn")
 	procShowWindow                    = user32.NewProc("ShowWindow")
 	procUpdateWindow                  = user32.NewProc("UpdateWindow")
 	procMoveWindow                    = user32.NewProc("MoveWindow")
@@ -193,6 +197,7 @@ var (
 	procIsIconic                      = user32.NewProc("IsIconic")
 	procSelectObject                  = gdi32.NewProc("SelectObject")
 	procDeleteObject                  = gdi32.NewProc("DeleteObject")
+	procCreateRectRgn                 = gdi32.NewProc("CreateRectRgn")
 	procDragAcceptFiles               = shell32.NewProc("DragAcceptFiles")
 	procDragQueryFileW                = shell32.NewProc("DragQueryFileW")
 	procDragFinish                    = shell32.NewProc("DragFinish")

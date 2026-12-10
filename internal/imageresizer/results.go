@@ -101,7 +101,7 @@ func (v *Inventory) JobInputs() ([]job.Input, []uint64) {
 	ids := make([]uint64, len(v.items))
 	for index, item := range v.items {
 		ids[index] = item.ID
-		inputs[index] = job.Input{Path: item.Path, Info: item.Info, Err: item.unusable()}
+		inputs[index] = job.Input{Path: item.Path, Name: item.OutputName, Info: item.Info, Err: item.unusable()}
 	}
 	return inputs, ids
 }
@@ -144,15 +144,16 @@ func (v *Inventory) Recheck(result InspectionResult) (index int, ok bool) {
 	return index, true
 }
 
-// recheckedInput is the job input for an item checked again before its job:
-// the content the check found, or why the item still cannot be used, as
-// JobInputs gives an item the list could not use.
-func recheckedInput(path string, result InspectionResult) job.Input {
+// recheckedInput is the job input for an item checked again before its job,
+// given the input it had: its path and output name with the content the check
+// found, or why the item still cannot be used, as JobInputs gives an item the
+// list could not use.
+func recheckedInput(input job.Input, result InspectionResult) job.Input {
 	if result.Err == nil {
-		return job.Input{Path: path, Info: result.Info}
+		return job.Input{Path: input.Path, Name: input.Name, Info: result.Info}
 	}
 	status, detail := failureStatus(result.Err)
-	return job.Input{Path: path, Err: &sourceError{status: status, detail: detail}}
+	return job.Input{Path: input.Path, Name: input.Name, Err: &sourceError{status: status, detail: detail}}
 }
 
 // jobStart is a job ready to start: its request, the inventory IDs of its
@@ -251,7 +252,7 @@ func recheckInputs(ctx context.Context, start jobStart, check inspectFunc, repor
 		}
 		result := InspectionResult{ID: start.ids[index], Info: info, Err: err}
 		report(result)
-		*input = recheckedInput(input.Path, result)
+		*input = recheckedInput(*input, result)
 	}
 	return true
 }

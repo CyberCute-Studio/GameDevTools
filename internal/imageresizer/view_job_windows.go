@@ -157,6 +157,13 @@ func (n *NativeView) jobRequest() (jobStart, bool) {
 	if n.dispatcher == nil {
 		return refuse(ui.ErrorUnexpected, ui.ResizeJobUnavailable)
 	}
+	// An output name typed for the selected image applies to this job
+	// (RSZ-031): the field commits as it loses the focus, and starting a job
+	// need not move the focus, as commitJobFields describes. A name the field
+	// refuses stops the job, its message beside the field too.
+	if err := n.commitOutputName(); err != nil {
+		return refuse(ui.ErrorValidation, err.Error())
+	}
 	if refusal := n.inventory.jobRefusal(); refusal != "" {
 		return refuse(ui.ErrorValidation, refusal)
 	}

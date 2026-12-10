@@ -45,6 +45,7 @@ const (
 	addImagesCommand
 	removeSelectedCommand
 	clearListCommand
+	outputNameCommand
 )
 
 var formatOrder = []OutputFormat{FormatKeepSource, FormatPNG, FormatJPEG}
@@ -103,6 +104,15 @@ type NativeView struct {
 	// that saved a result, once it saved one, or empty.
 	outputFolder string
 
+	// previews makes the selected image's preview off the GUI thread, and
+	// previewFor is the ID of the item the preview shows or is being made
+	// for, or 0 while the preview shows a message instead (refreshPreview).
+	previews   *previewer
+	previewFor uint64
+	// nameFor is the ID of the item the Output file name field edits, or 0
+	// while it edits none (bindOutputName).
+	nameFor uint64
+
 	jobStatus    *ui.StatusArea
 	cancelButton *ui.Button
 	openButton   *ui.Button
@@ -110,9 +120,11 @@ type NativeView struct {
 	sourceLabel     *ui.Label
 	sourceHint      *ui.Label
 	list            *ui.ListBox
+	preview         *ui.ImageView
 	pathLabel       *ui.Label
 	path            *ui.ReadOnlyText
 	pathDetail      *ui.Label
+	outputName      *ui.TextInput
 	addButton       *ui.Button
 	removeButton    *ui.Button
 	clearButton     *ui.Button
@@ -163,6 +175,7 @@ func NewNativeView(manager *preset.Manager, options *OptionsManager) *NativeView
 		releaseDelay: jobReleaseDelay,
 	}
 	view.inspector = NewInspector(decode.Inspect, view.deliverInspection)
+	view.previews = newPreviewer(makePreview, view.deliverPreview)
 	return view
 }
 
@@ -197,6 +210,11 @@ func (n *NativeView) NativeCreate(parent windows.Handle) error {
 	if n.list, err = ui.NewListBox(parent, sources+sourceListCommand); err != nil {
 		return err
 	}
+	// The preview is no tab stop, and follows the list, so the label still
+	// directly precedes the list.
+	if n.preview, err = ui.NewImageView(parent, ui.PreviewNoSelection); err != nil {
+		return err
+	}
 	if n.pathLabel, err = ui.NewMnemonicLabel(parent, ui.SourcePathLabel); err != nil {
 		return err
 	}
@@ -209,6 +227,12 @@ func (n *NativeView) NativeCreate(parent windows.Handle) error {
 	if n.pathDetail, err = ui.NewWrappingLiveLabel(parent, ""); err != nil {
 		return err
 	}
+	// The field names the selected image's output file (RSZ-031); it is
+	// enabled while one image is selected and no job runs.
+	if n.outputName, err = ui.NewTextInput(parent, ui.SourceOutputNameLabel, sources+outputNameCommand); err != nil {
+		return err
+	}
+	n.outputName.Enable(false)
 	if n.addButton, err = ui.NewButton(parent, ui.AddImagesAction, ui.ButtonOptions{ID: sources + addImagesCommand, Group: true}); err != nil {
 		return err
 	}
@@ -294,9 +318,11 @@ func (n *NativeView) NativeFont(font windows.Handle) {
 	n.sourceLabel.SetFont(font)
 	n.sourceHint.SetFont(font)
 	n.list.SetFont(font)
+	n.preview.SetFont(font)
 	n.pathLabel.SetFont(font)
 	n.path.SetFont(font)
 	n.pathDetail.SetFont(font)
+	n.outputName.SetFont(font)
 	for _, button := range []*ui.Button{n.addButton, n.removeButton, n.clearButton} {
 		button.SetFont(font)
 	}
@@ -327,9 +353,11 @@ func (n *NativeView) NativeShow(visible bool) {
 	n.sourceLabel.Show(visible)
 	n.sourceHint.Show(visible)
 	n.list.Show(visible)
+	n.preview.Show(visible)
 	n.pathLabel.Show(visible)
 	n.path.Show(visible)
 	n.pathDetail.Show(visible)
+	n.outputName.Show(visible)
 	for _, button := range []*ui.Button{n.addButton, n.removeButton, n.clearButton} {
 		button.Show(visible)
 	}
@@ -433,16 +461,18 @@ func stackedOptionsLayout(width int32, scale func(int32) int32) bool {
 	return width < scale(460)
 }
 
-// sourcesSectionHeight mirrors layoutSourcesSection: label, hint, list,
-// full-path display, and the Add/Remove/Clear button row(s).
+// sourcesSectionHeight mirrors layoutSourcesSection: label, hint, list and
+// preview, full-path display, output name field, and the Add/Remove/Clear
+// button row(s).
 func (n *NativeView) sourcesSectionHeight(width int32, scale func(int32) int32, measure func(string, int32) int32) int32 {
 	height := scale(24) + max(scale(20), measure(n.sourceHint.Text(), width)) + scale(8)
-	height += scale(140) + scale(12)
+	height += sourceListHeight(width, scale) + scale(12)
 	height += scale(24) + scale(28)
 	if text := n.pathDetail.Text(); text != "" {
 		height += scale(4) + max(scale(20), measure(text, width))
 	}
 	height += scale(12)
+	height += n.outputNameMetrics(width, scale, measure).Height() + scale(12)
 	if stackedOptionsLayout(width, scale) {
 		return height + 3*scale(36) + 2*scale(8)
 	}
@@ -454,8 +484,15 @@ func (n *NativeView) layoutSourcesSection(x, y, width int32, scale func(int32) i
 	hintHeight := max(scale(20), measure(n.sourceHint.Text(), width))
 	n.sourceHint.Move(x, y+scale(24), width, hintHeight)
 	y += scale(24) + hintHeight + scale(8)
-	n.list.Move(x, y, width, scale(140))
-	y += scale(140) + scale(12)
+	if stackedOptionsLayout(width, scale) {
+		n.list.Move(x, y, width, scale(140))
+		n.preview.Move(x, y+scale(140)+scale(8), width, scale(160))
+	} else {
+		previewWidth := sourcePreviewWidth(width, scale)
+		n.list.Move(x, y, max(int32(1), width-previewWidth-scale(8)), scale(140))
+		n.preview.Move(x+width-previewWidth, y, previewWidth, scale(140))
+	}
+	y += sourceListHeight(width, scale) + scale(12)
 	n.pathLabel.Move(x, y, width, scale(20))
 	n.path.Move(x, y+scale(24), width, scale(28))
 	y += scale(24) + scale(28)
@@ -465,6 +502,9 @@ func (n *NativeView) layoutSourcesSection(x, y, width int32, scale func(int32) i
 		y += scale(4) + detailHeight
 	}
 	y += scale(12)
+	metrics := n.outputNameMetrics(width, scale, measure)
+	n.outputName.Move(x, y, width, metrics)
+	y += metrics.Height() + scale(12)
 	buttons := []*ui.Button{n.addButton, n.removeButton, n.clearButton}
 	if stackedOptionsLayout(width, scale) {
 		for _, button := range buttons {
@@ -478,6 +518,31 @@ func (n *NativeView) layoutSourcesSection(x, y, width int32, scale func(int32) i
 		button.Move(left, y, columnWidth, scale(36))
 	}
 	return y + scale(36)
+}
+
+// sourceListHeight is the height of the source list with the selected
+// image's preview beside it or, in the stacked layout, below it (RSZ-051).
+func sourceListHeight(width int32, scale func(int32) int32) int32 {
+	if stackedOptionsLayout(width, scale) {
+		return scale(140) + scale(8) + scale(160)
+	}
+	return scale(140)
+}
+
+// sourcePreviewWidth is the width of the preview beside the source list: two
+// fifths of the content at most, so the list keeps room for its file names.
+func sourcePreviewWidth(width int32, scale func(int32) int32) int32 {
+	return max(int32(1), min(scale(220), (width-scale(8))*2/5))
+}
+
+// outputNameMetrics lays out the Output file name field, whose message, which
+// only a refused name shows, takes only the room it needs.
+func (n *NativeView) outputNameMetrics(width int32, scale func(int32) int32, measure func(string, int32) int32) ui.DimensionMetrics {
+	metrics := ui.DimensionMetrics{LabelHeight: scale(20), EditHeight: scale(28), Gap: scale(4)}
+	if text := n.outputName.Error.Text(); text != "" {
+		metrics.ErrorHeight = max(scale(20), measure(text, width))
+	}
+	return metrics
 }
 
 // buttonColumn returns the left edge and width of the index'th of a row of
@@ -504,6 +569,12 @@ func (n *NativeView) NativeCommand(id int32, notification uint16) bool {
 	if n.background.HandleCommand(id, notification) {
 		if notification == ui.NotificationEditKillFocus {
 			n.commitBackground()
+		}
+		return true
+	}
+	if n.outputName.HandleCommand(id, notification) {
+		if notification == ui.NotificationEditKillFocus {
+			_ = n.commitOutputName()
 		}
 		return true
 	}
@@ -596,19 +667,21 @@ func (n *NativeView) NativeCommand(id int32, notification uint16) bool {
 	return true
 }
 
-// NativeDestroy abandons the queued and in-flight content checks, so the
-// worker stops at its next read instead of decoding for a closing window,
-// and cancels a running job, whose items in flight stop at their next safe
-// point and keep every completed result (RSZ-045). Content checks are not
-// waited for: a check only reads its source, so nothing is lost when the
-// process exits around one, and waiting for the worker could hold the
-// process — and its single-instance lock — for as long as an open or read
-// on a slow network share or an online-only file blocks. NativeShutdown
+// NativeDestroy abandons the queued and in-flight content checks, and the
+// preview being made, so the workers stop at their next read instead of
+// decoding for a closing window, and cancels a running job, whose items in
+// flight stop at their next safe point and keep every completed result
+// (RSZ-045). Content checks and previews are not waited for: each only reads
+// its source, so nothing is lost when the process exits around one, and
+// waiting for a worker could hold the process — and its single-instance
+// lock — for as long as an open or read on a slow network share or an
+// online-only file blocks. NativeShutdown
 // waits, within a bound, for the job. Any result a worker or the job still
 // finishes fails to post harmlessly against the destroyed window, and the
 // post is not retried, as closing the inspector marks the view destroyed.
 func (n *NativeView) NativeDestroy() {
 	n.inspector.Close()
+	n.previews.Close()
 	if n.active != nil {
 		n.active.cancel()
 	}
@@ -1086,12 +1159,137 @@ func (n *NativeView) showSourceSelection(announce bool) {
 		n.path.SetText(item.Path)
 		setDetail(item.DetailText())
 	}
+	named := uint64(0)
+	if len(selection) == 1 {
+		named = n.inventory.Item(selection[0]).ID
+	}
+	n.bindOutputName(named)
+	n.refreshPreview(selection)
 	// The source list cannot change while a job runs, as its rows are the
-	// job's items.
+	// job's items, and neither can the output names the job took.
 	idle := n.active == nil
 	n.addButton.Enable(idle)
 	n.removeButton.Enable(idle && len(selection) > 0)
 	n.clearButton.Enable(idle && n.inventory.Len() > 0)
+	n.outputName.Enable(idle && named != 0)
+}
+
+// bindOutputName makes the Output file name field edit the output name of the
+// item with the given ID, or of none for 0, showing that name (RSZ-031). Text
+// typed for the item the field edited until now is applied to that item
+// first, so moving on keeps it; text it refuses is not kept, which the status
+// area says, as the field no longer shows it.
+func (n *NativeView) bindOutputName(id uint64) {
+	if id == n.nameFor {
+		return
+	}
+	if err := n.commitOutputName(); err != nil {
+		if index, ok := n.inventory.IndexOf(n.nameFor); ok {
+			n.showSourceNotice(ui.Notice{Kind: ui.NoticeWarning, Message: fmt.Sprintf(ui.OutputNameNotApplied, n.inventory.Item(index).Name, err)})
+		}
+	}
+	n.nameFor = id
+	name := ""
+	if index, ok := n.inventory.IndexOf(id); ok {
+		name = n.inventory.Item(index).OutputName
+	}
+	n.outputName.Edit.SetText(name)
+	n.outputName.Error.SetText("")
+}
+
+// commitOutputName applies the Output file name field's text, as
+// ParseOutputName reads it, to the item the field edits, shows the name in
+// the item's row, and says in the status area what the item's result will be
+// called. Text it refuses stays in the field, with why beside it (UX-003),
+// and the refusal is returned; the item keeps the name it had. The field
+// commits as it loses the keyboard focus, before a job starts, and before it
+// moves on to another item.
+func (n *NativeView) commitOutputName() error {
+	index, ok := n.inventory.IndexOf(n.nameFor)
+	if !ok {
+		return nil
+	}
+	text := n.outputName.Edit.Text()
+	name, err := ParseOutputName(text)
+	if err != nil {
+		n.outputName.Error.SetText(ui.FormatError(ui.ErrorValidation, err))
+		return err
+	}
+	n.outputName.Error.SetText("")
+	if text != name {
+		n.outputName.Edit.SetText(name)
+	}
+	if name == n.inventory.Item(index).OutputName {
+		return nil
+	}
+	n.inventory.SetOutputName(n.nameFor, name)
+	item := n.inventory.Item(index)
+	n.list.SetItemText(index, item.RowText())
+	message := fmt.Sprintf(ui.OutputNameSaved, item.Name, name)
+	if name == "" {
+		message = fmt.Sprintf(ui.OutputNameCleared, item.Name)
+	}
+	n.showSourceNotice(ui.Notice{Kind: ui.NoticeSuccess, Message: message})
+	return nil
+}
+
+// refreshPreview shows the preview of the first selected image (RSZ-051): a
+// Ready image's is made off the GUI thread, which the preview says until it
+// arrives, and is made again only once another image is selected. Without a
+// selection, while the image is being checked, or for an image that cannot
+// be resized, the preview says so instead.
+func (n *NativeView) refreshPreview(selection []int) {
+	message := ui.PreviewNoSelection
+	if len(selection) > 0 {
+		switch item := n.inventory.Item(selection[0]); item.Status {
+		case StatusReady:
+			if item.ID != n.previewFor {
+				n.previewFor = item.ID
+				n.preview.SetMessage(ui.PreviewLoading)
+				n.previews.Request(item.ID, item.Path)
+			}
+			return
+		case StatusChecking:
+			message = ui.PreviewChecking
+		default:
+			message = ui.PreviewUnavailable
+		}
+	}
+	if n.previewFor != 0 {
+		n.previewFor = 0
+		n.previews.Cancel()
+	}
+	if n.preview.Message() != message {
+		n.preview.SetMessage(message)
+	}
+}
+
+// deliverPreview runs on the previewer's goroutine and hands a finished
+// preview to the GUI thread, as deliverInspection hands a content check.
+func (n *NativeView) deliverPreview(result previewResult) {
+	if n.dispatcher == nil {
+		return
+	}
+	n.postDrain(func() { n.applyPreview(result) })
+}
+
+// applyPreview shows a finished preview on the GUI thread, unless another
+// image has been selected since it was asked for. A preview that could not be
+// made, as when the file has changed or gone since it was checked, says
+// there is none; the detail line and a job say why.
+func (n *NativeView) applyPreview(result previewResult) {
+	if result.id == 0 || result.id != n.previewFor {
+		return
+	}
+	index, ok := n.inventory.IndexOf(result.id)
+	if !ok {
+		return
+	}
+	if result.err != nil || result.picture == nil {
+		n.preview.SetMessage(ui.PreviewUnavailable)
+		return
+	}
+	n.preview.SetPicture(result.picture, fmt.Sprintf(ui.PreviewDescription, n.inventory.Item(index).Name))
 }
 
 // presentResult shows an option change's outcome in the status area and

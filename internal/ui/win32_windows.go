@@ -7,11 +7,12 @@ import "golang.org/x/sys/windows"
 const (
 	wmSetFont = 0x0030
 
-	wsChild    = 0x40000000
-	wsVisible  = 0x10000000
-	wsDisabled = 0x08000000
-	wsTabStop  = 0x00010000
-	wsGroup    = 0x00020000
+	wsChild        = 0x40000000
+	wsVisible      = 0x10000000
+	wsDisabled     = 0x08000000
+	wsTabStop      = 0x00010000
+	wsGroup        = 0x00020000
+	wsClipSiblings = 0x04000000
 
 	wsExClientEdge = 0x00000200
 

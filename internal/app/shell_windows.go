@@ -63,6 +63,16 @@ type nativeShell struct {
 	title       windows.Handle
 	description windows.Handle
 	action      *ui.Button
+	// band is the panel the primary action is pinned on while its place in the
+	// content has scrolled out of view, and pinned whether it is (layout,
+	// APP-009). bandBottom is the band's bottom edge in client coordinates
+	// while it is pinned.
+	band       *ui.Panel
+	pinned     bool
+	bandBottom int32
+	// clipped holds the part of each control above the band in the z-order
+	// that the band covers, as clipToBand last clipped it.
+	clipped     map[windows.Handle]bandClip
 	note        *ui.StatusArea
 	headingFont windows.Handle
 	bodyFont    windows.Handle
@@ -376,6 +386,7 @@ func newNativeShell(navigator *core.Navigator, store *settings.Store, initial *s
 		navButtons:  make(map[core.ModuleID]*ui.Button),
 		navIDs:      make(map[uint16]core.ModuleID),
 		nativeViews: make(map[core.ModuleID]nativeView),
+		clipped:     make(map[windows.Handle]bandClip),
 		confirm:     ui.Confirm,
 	}
 	window := initial.Shell.Window
@@ -540,6 +551,12 @@ func (s *nativeShell) createControls() error {
 	if s.action, err = ui.NewButton(s.hwnd, "", ui.ButtonOptions{ID: actionCommand, Primary: true, Group: true, Disabled: true}); err != nil {
 		return err
 	}
+	// The band follows the action in the z-order, as it does whenever it is
+	// hidden, and is shown only while the action is pinned on it.
+	if s.band, err = ui.NewPanel(s.hwnd); err != nil {
+		return err
+	}
+	s.band.Show(false)
 	s.note, err = ui.NewStatusArea(s.hwnd)
 	if err != nil {
 		return err
@@ -1022,7 +1039,16 @@ func (s *nativeShell) layout() {
 	moveWindow(s.title, plan.contentX, contentY(plan.contentY), plan.contentWidth, plan.titleHeight)
 	moveWindow(s.description, plan.contentX, contentY(plan.descriptionY), plan.contentWidth, plan.descriptionHeight)
 	actionWidth := max(s.scale(160), s.measureLine(s.action.Text(), s.bodyFont)+s.scale(48))
-	moveWindow(s.action.Handle(), plan.contentX, contentY(plan.actionY), min(actionWidth, plan.contentWidth), plan.actionHeight)
+	// Once the primary action's place in the content scrolls above the top
+	// of the window, the action stays there, pinned on the band (APP-009).
+	actionY := contentY(plan.actionY)
+	pinTop := s.scale(12)
+	pinned := view.PrimaryAction() != "" && actionY < pinTop
+	if pinned {
+		actionY = pinTop
+	}
+	moveWindow(s.action.Handle(), plan.contentX, actionY, min(actionWidth, plan.contentWidth), plan.actionHeight)
+	s.pinAction(pinned, plan.sidebarWidth, client.Right, pinTop+plan.actionHeight+pinTop)
 	if native, exists := s.nativeViews[s.navigator.Current().ID()]; exists {
 		native.NativeLayout(plan.contentX, contentY(plan.moduleY), plan.contentWidth, s.scale, measureModuleText)
 	}
@@ -1035,6 +1061,105 @@ func (s *nativeShell) layout() {
 	if s.dropsAvailable() != s.acceptingDrops {
 		s.updateDropAcceptance()
 	}
+}
+
+// pinAction pins the primary action on the band across the top of the
+// content, from left to right in client coordinates and height pixels high,
+// or returns it to its place in the content (APP-009). The z-order, which is
+// also the tab order, never changes, so neither does the order Tab reaches
+// the action in. The band follows the action in it, ahead of the note and the
+// module's controls, so those scroll beneath the band and the action: every
+// control the ui package creates clips its drawing to the siblings above it,
+// and the band takes the pointer, so what it covers takes no clicks there.
+// The controls created before the action — the navigation, its heading, and
+// the module's title and description — are above the band in the z-order, so
+// each that reaches into the band is clipped to the part below it
+// (clipToBand).
+func (s *nativeShell) pinAction(pinned bool, left, right, height int32) {
+	var band rect
+	if pinned {
+		band = rect{Left: left, Right: max(left+1, right), Bottom: height}
+		moveWindow(s.band.Handle(), band.Left, 0, band.Right-band.Left, height)
+		s.bandBottom = height
+	} else {
+		s.bandBottom = 0
+	}
+	if pinned != s.pinned {
+		s.pinned = pinned
+		s.band.Show(pinned)
+	}
+	s.clipToBand(band)
+}
+
+// clipToBand gives each control above the band in the z-order that reaches
+// into the band a window region without that part, so it neither draws over
+// the band and the pinned action nor takes their clicks, and removes the
+// region from one that no longer does. band is empty while the action is not
+// pinned. A control wholly beneath the band keeps an empty region: it is
+// still shown, so Tab and the arrow keys still reach it, and its focus
+// scrolls it out from under the band (ensureControlVisible).
+func (s *nativeShell) clipToBand(band rect) {
+	controls := []windows.Handle{s.navHeading, s.title, s.description}
+	for _, button := range s.navButtons {
+		controls = append(controls, button.Handle())
+	}
+	for _, control := range controls {
+		var bounds rect
+		if r, _, _ := procGetWindowRect.Call(uintptr(control), uintptr(unsafe.Pointer(&bounds))); r == 0 {
+			continue
+		}
+		procMapWindowPoints.Call(0, uintptr(s.hwnd), uintptr(unsafe.Pointer(&bounds)), 2)
+		width, height := bounds.Right-bounds.Left, bounds.Bottom-bounds.Top
+		clip := bandClip{width: width, height: height}
+		if bounds.Left < band.Right && bounds.Right > band.Left && bounds.Top < band.Bottom {
+			clip.top = min(band.Bottom-bounds.Top, height)
+		}
+		if clip.top == 0 {
+			clip = bandClip{}
+		}
+		if s.clipped[control] == clip {
+			continue
+		}
+		s.clipped[control] = clip
+		region := uintptr(0)
+		if clip.top > 0 {
+			region, _, _ = procCreateRectRgn.Call(0, uintptr(clip.top), uintptr(width), uintptr(height))
+			if region == 0 {
+				delete(s.clipped, control)
+				continue
+			}
+		}
+		// The window owns the region once it is set, and deletes it.
+		if r, _, _ := procSetWindowRgn.Call(uintptr(control), region, 1); r == 0 && region != 0 {
+			procDeleteObject.Call(region)
+			delete(s.clipped, control)
+		}
+	}
+}
+
+// bandClip is the part of a control the band covers: its top rows, top
+// pixels high, of a control width × height pixels, or nothing when top is 0.
+type bandClip struct {
+	top, width, height int32
+}
+
+// visibleTop returns the top of the part of the client area where a control
+// in the content shows: below the band while the primary action is pinned on
+// it, for any control the band spans but the action and the band themselves,
+// and otherwise the top of the client area.
+func (s *nativeShell) visibleTop(control windows.Handle, bounds rect) int32 {
+	if !s.pinned || control == s.action.Handle() || control == s.band.Handle() {
+		return 0
+	}
+	var band rect
+	if r, _, _ := procGetWindowRect.Call(uintptr(s.band.Handle()), uintptr(unsafe.Pointer(&band))); r == 0 {
+		return 0
+	}
+	procMapWindowPoints.Call(0, uintptr(s.hwnd), uintptr(unsafe.Pointer(&band)), 2)
+	if bounds.Right <= band.Left || bounds.Left >= band.Right {
+		return 0
+	}
+	return s.bandBottom
 }
 
 // waitForBackgroundWork lets in-flight module work, such as a capture still
@@ -1242,7 +1367,9 @@ func (s *nativeShell) scroll(request uint16) {
 		return
 	}
 	position := info.NPos
-	page := int32(info.NPage)
+	// A page is the part of the window the content shows in, which the
+	// pinned primary action's band shortens, so paging skips nothing.
+	page := max(1, int32(info.NPage)-s.bandBottom)
 	switch request {
 	case sbLineUp:
 		position -= s.scale(40)
@@ -1274,8 +1401,11 @@ func (s *nativeShell) ensureControlVisible(control windows.Handle) {
 	if r, _, _ := procGetClientRect.Call(uintptr(s.hwnd), uintptr(unsafe.Pointer(&client))); r == 0 {
 		return
 	}
-	if bounds.Top < 0 {
-		s.scrollBy(bounds.Top)
+	// A control beneath the pinned primary action's band is hidden by it, so
+	// it is scrolled down to just below the band, which may return the action
+	// to its place in the content.
+	if top := s.visibleTop(control, bounds); bounds.Top < top {
+		s.scrollBy(bounds.Top - top)
 	} else if bounds.Bottom > client.Bottom {
 		s.scrollBy(bounds.Bottom - client.Bottom)
 	}

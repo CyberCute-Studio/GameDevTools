@@ -108,11 +108,11 @@ func TestInventoryRechecksFailedItems(t *testing.T) {
 	if _, ok := inventory.Recheck(InspectionResult{ID: 1 << 40}); ok {
 		t.Fatal("Recheck found an item for an unknown ID")
 	}
-	if input := recheckedInput(`C:\In\a.png`, InspectionResult{Info: info}); input.Err != nil || input.Info != info {
+	if input := recheckedInput(job.Input{Path: `C:\In\a.png`, Name: "hero"}, InspectionResult{Info: info}); input.Err != nil || input.Info != info || input.Name != "hero" {
 		t.Fatalf("recheckedInput(ready) = %+v", input)
 	}
 	var source *sourceError
-	if input := recheckedInput(`C:\In\a.png`, InspectionResult{Err: &decode.Error{Kind: decode.KindUnsupported, Err: decode.ErrUnrecognized}}); !errors.As(input.Err, &source) || source.status != StatusUnsupported {
+	if input := recheckedInput(job.Input{Path: `C:\In\a.png`, Name: "hero"}, InspectionResult{Err: &decode.Error{Kind: decode.KindUnsupported, Err: decode.ErrUnrecognized}}); !errors.As(input.Err, &source) || source.status != StatusUnsupported || input.Name != "hero" {
 		t.Fatalf("recheckedInput(unsupported) = %+v", input)
 	}
 }

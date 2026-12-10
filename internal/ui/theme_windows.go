@@ -296,6 +296,10 @@ const (
 	roleReadOnly
 	roleComboBox
 	roleListBox
+	// rolePanel is a Panel, and roleImage an ImageView, both owner-drawn
+	// static controls the theme draws whole (WM_DRAWITEM).
+	rolePanel
+	roleImage
 )
 
 // themedControl is what the theme keeps of a control it draws.
@@ -707,6 +711,17 @@ func ThemeMessage(hwnd windows.Handle, message uint32, wParam, lParam uintptr) (
 			return 0, false
 		}
 		item := *(**themeDrawItem)(unsafe.Pointer(&lParam))
+		if item.ctlType == odtStatic {
+			switch control := themed(windows.Handle(item.hwndItem)); {
+			case control == nil:
+			case control.role == rolePanel:
+				drawPanel(item)
+				return 1, true
+			case control.role == roleImage:
+				drawImageView(item)
+				return 1, true
+			}
+		}
 		if (item.ctlType == odtListBox || item.ctlType == odtComboBox) && themed(windows.Handle(item.hwndItem)) != nil {
 			drawListItem(item)
 			return 1, true
@@ -1142,7 +1157,8 @@ func drawListItem(item *themeDrawItem) {
 }
 
 // themedControlProc is the subclass of the fields, drop-down lists, and list
-// boxes whose frame or face the theme paints.
+// boxes whose frame or face the theme paints, and of the panels, which take
+// the pointer.
 func themedControlProc(hwnd windows.Handle, message uint32, wParam uintptr, lParam uintptr) uintptr {
 	control := themed(hwnd)
 	if control == nil || control.previous == 0 {
@@ -1159,9 +1175,18 @@ func themedControlProc(hwnd windows.Handle, message uint32, wParam uintptr, lPar
 		themeMutex.Lock()
 		delete(themedControls, hwnd)
 		themeMutex.Unlock()
+		if control.role == roleImage {
+			forgetImageView(hwnd)
+		}
 		return call()
 	}
 	switch control.role {
+	case rolePanel:
+		// A static control lets the pointer through to the window beneath
+		// it (HTTRANSPARENT), which for a panel is a control it covers.
+		if message == wmNCHitTest {
+			return htClient
+		}
 	case roleEdit, roleReadOnly:
 		return fieldProc(hwnd, message, wParam, lParam, call)
 	case roleComboBox:

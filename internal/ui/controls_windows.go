@@ -782,12 +782,16 @@ func Confirm(parent windows.Handle, title, message string) bool {
 	return answer == idYes
 }
 
+// createControl creates one of the package's child controls. Every one clips
+// its drawing to the siblings above it in the z-order (WS_CLIPSIBLINGS), so a
+// control that scrolls beneath another, as the main window's content does
+// beneath its pinned primary action (Panel), never draws over it.
 func createControl(parent windows.Handle, className, text string, style, extendedStyle uintptr, id int32) (windows.Handle, error) {
 	hwnd, _, err := procCreateWindowExW.Call(
 		extendedStyle,
 		uintptr(unsafe.Pointer(utf16(className))),
 		uintptr(unsafe.Pointer(utf16(text))),
-		style,
+		style|wsClipSiblings,
 		0, 0, 0, 0,
 		uintptr(parent), uintptr(id), 0, 0,
 	)

@@ -300,7 +300,7 @@ const (
 	ResizeCollisionOverwrite = "Overwrite"
 	ResizeBackgroundLabel    = "&JPEG transparency background (#RRGGBB)"
 	ResizeNamingLabel        = "Output file names"
-	ResizeNamingBehavior     = "Each output file keeps its source file's name; the extension matches the output format (.png or .jpg)."
+	ResizeNamingBehavior     = "Each output file keeps its source file's name, unless you give the selected image another in Output file name; the extension matches the output format (.png or .jpg)."
 	BrowseResizeFolderTitle  = "Choose the resized images output folder"
 
 	ResizeFormatInvalid     = "The output format must be Keep Source Format, PNG, or JPEG."
@@ -330,11 +330,12 @@ const (
 	// output folder that only earlier builds accepted.
 	resizeSavedFolderRefused = "The saved output folder for resized images, %s, can no longer be used: " + outputFolderNameRule + ", or " + outputFolderRootRule + "."
 
-	SourceImagesLabel    = "&Source images"
-	SourceImagesHint     = "Drop PNG or JPEG files — or a folder of images — anywhere on this view, or choose files with Add Images. Each file's content is checked in the background, and sources are opened read-only and never modified."
-	SourcePathLabel      = "Full p&ath"
-	RemoveSelectedAction = "&Remove Selected"
-	ClearListAction      = "&Clear List"
+	SourceImagesLabel     = "&Source images"
+	SourceImagesHint      = "Drop PNG or JPEG files — or a folder of images — anywhere on this view, or choose files with Add Images. Each file's content is checked in the background, and sources are opened read-only and never modified."
+	SourcePathLabel       = "Full p&ath"
+	SourceOutputNameLabel = "Output fi&le name"
+	RemoveSelectedAction  = "&Remove Selected"
+	ClearListAction       = "&Clear List"
 
 	SourceStatusReady        = "Ready"
 	SourceStatusUnsupported  = "Unsupported format"
@@ -345,6 +346,23 @@ const (
 	SourceUnsupportedDetail  = "The extension is not .png, .jpg, or .jpeg."
 	SourceListFormat         = "%s — %s"
 	SourceListReadyFormat    = "%s — %s — %s"
+	// SourceListNamedFormat is a row's file name with the output name the user
+	// gave it.
+	SourceListNamedFormat = "%s → %s"
+
+	OutputNameCharacters = `A file name cannot contain \ / : * ? " < > | or control characters. Remove them, or clear the field to keep the source's own name.`
+	OutputNameTooLong    = "Shorten the name to %d characters or fewer, so that it fits in a file name with its extension."
+	OutputNameSaved      = "%s will be saved as %s, with the output format's extension."
+	OutputNameCleared    = "%s will be saved under its own name."
+	OutputNameNotApplied = "The output file name typed for %s was not kept: %v"
+
+	// The preview beside the source list shows the first selected image, or
+	// one of these in its place.
+	PreviewNoSelection = "No image selected"
+	PreviewChecking    = "Checking image…"
+	PreviewLoading     = "Loading preview…"
+	PreviewUnavailable = "No preview available"
+	PreviewDescription = "Preview of %s"
 
 	SourceCheckingDetail            = "The image content is being checked."
 	SourceReadyDetail               = "%s image, %s"
