@@ -450,6 +450,15 @@ func (v *Inventory) allocateID() uint64 {
 	return v.nextID
 }
 
+// errOutputNameCharacters and errOutputNameLength are ParseOutputName's
+// refusals, the messages the Output file name field shows; the field keeps
+// room for the longest of outputNameRefusals.
+var (
+	errOutputNameCharacters = errors.New(ui.OutputNameCharacters)
+	errOutputNameLength     = fmt.Errorf(ui.OutputNameTooLong, output.MaxNameLength)
+	outputNameRefusals      = []error{errOutputNameCharacters, errOutputNameLength}
+)
+
 // ParseOutputName converts the Output file name field's text into the output
 // name a source's result takes (RSZ-031): the text without the spaces around
 // it, and without a .png, .jpg, or .jpeg extension typed at its end, as the
@@ -466,9 +475,9 @@ func ParseOutputName(input string) (string, error) {
 	}
 	switch err := output.ValidateName(name); {
 	case errors.Is(err, output.ErrNameCharacter):
-		return "", errors.New(ui.OutputNameCharacters)
+		return "", errOutputNameCharacters
 	case errors.Is(err, output.ErrNameLength):
-		return "", fmt.Errorf(ui.OutputNameTooLong, output.MaxNameLength)
+		return "", errOutputNameLength
 	case err != nil:
 		return "", err
 	}

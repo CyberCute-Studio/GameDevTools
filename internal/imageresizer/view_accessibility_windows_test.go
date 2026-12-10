@@ -4,6 +4,7 @@ package imageresizer
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/CyberCute-Studio/GameDevTools/internal/ui"
@@ -99,5 +100,39 @@ func TestNativeViewAnnouncesARefusedFieldOnce(t *testing.T) {
 		if got := watch.Count(field.Error.Handle()); got != 0 {
 			t.Fatalf("field announcements of a refusal = %d, want 0, as the job section announces it", got)
 		}
+	}
+}
+
+// TestNativeViewAnnouncesARefusedOutputNameOnce pins that Start Resize's
+// refusal of an output name the field has not yet committed (RSZ-031), shown
+// both beside the field and in the job section, is announced once, by the job
+// section, while a name refused as the field loses the focus is announced by
+// the field.
+func TestNativeViewAnnouncesARefusedOutputNameOnce(t *testing.T) {
+	view, dispatcher := newSourcesTestView(t)
+	view.NativeDropFiles([]string{writeViewSource(t, sourceDir(t, view), "photo.png")})
+	settle(t, view, dispatcher)
+	selectRow(view, 0)
+	watch, err := uiatest.WatchAnnouncements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(watch.Stop)
+
+	view.outputName.Edit.SetText("what?")
+	view.NativeAction()
+	if view.active != nil || view.outputName.Error.Text() == "" {
+		t.Fatalf("the output name refusal was not shown: %q", view.outputName.Error.Text())
+	}
+	if got := watch.Count(view.jobStatus.Handle()); got != 1 {
+		t.Fatalf("job section announcements of the refusal = %d, want 1", got)
+	}
+	if got := watch.Count(view.outputName.Error.Handle()); got != 0 {
+		t.Fatalf("field announcements of a refusal the job section announces = %d, want 0", got)
+	}
+
+	typeOutputName(view, strings.Repeat("a", 300))
+	if got := watch.Count(view.outputName.Error.Handle()); got != 1 {
+		t.Fatalf("field announcements of a refusal as it loses the focus = %d, want 1", got)
 	}
 }

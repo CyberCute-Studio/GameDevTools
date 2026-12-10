@@ -253,10 +253,11 @@ func TestNativeViewPreviewSaysWhenItCannotBeMade(t *testing.T) {
 }
 
 // TestNativeViewOutputNameKeepsRoomForItsMessage pins that the Output file
-// name field keeps room for two lines of its message, as the JPEG fields do:
-// the field commits as it loses the focus to a click, such as on Remove
-// Selected below it, and a refusal that took new room would move the clicked
-// button from under the pointer before the click ends.
+// name field keeps room for the longest message a refused name shows at the
+// view's width, two lines at least, as the JPEG fields keep: the field
+// commits as it loses the focus to a click, such as on Remove Selected below
+// it, and a refusal that took new room would move the clicked button from
+// under the pointer before the click ends.
 func TestNativeViewOutputNameKeepsRoomForItsMessage(t *testing.T) {
 	view, dispatcher := newSourcesTestView(t)
 	directory := sourceDir(t, view)
@@ -264,19 +265,27 @@ func TestNativeViewOutputNameKeepsRoomForItsMessage(t *testing.T) {
 	settle(t, view, dispatcher)
 	selectRow(view, 0)
 	scale := func(value int32) int32 { return value }
+	// A line 20 pixels high holds 7 pixels for each character, so the longer
+	// refusals wrap to more lines than two in a narrow view.
 	measure := func(text string, width int32) int32 {
 		if text == "" {
 			return 0
 		}
-		return 40
+		characters := int32(len([]rune(text)))
+		return 20 * max(1, (characters*7+width-1)/width)
 	}
-	height := view.NativeHeight(600, scale, measure)
-	typeOutputName(view, "a/b")
-	if view.outputName.Error.Text() == "" {
-		t.Fatal("the name was not refused")
-	}
-	if got := view.NativeHeight(600, scale, measure); got != height {
-		t.Fatalf("height with the refusal = %d, want the %d kept for it", got, height)
+	for _, width := range []int32{240, 360, 600} {
+		height := view.NativeHeight(width, scale, measure)
+		for _, name := range []string{"a/b", strings.Repeat("a", 300)} {
+			typeOutputName(view, name)
+			if view.outputName.Error.Text() == "" {
+				t.Fatalf("%q was not refused", name)
+			}
+			if got := view.NativeHeight(width, scale, measure); got != height {
+				t.Fatalf("height at %d pixels with the refusal of a %d-character name = %d, want the %d kept for it", width, len(name), got, height)
+			}
+		}
+		typeOutputName(view, "")
 	}
 }
 

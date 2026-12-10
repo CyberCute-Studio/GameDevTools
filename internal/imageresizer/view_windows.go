@@ -535,14 +535,18 @@ func sourcePreviewWidth(width int32, scale func(int32) int32) int32 {
 	return max(int32(1), min(scale(220), (width-scale(8))*2/5))
 }
 
-// outputNameMetrics lays out the Output file name field with room for two
-// lines of the message a refused name shows, as the JPEG fields keep, or for
-// more when the message needs it. The field commits as it loses the focus to
+// outputNameMetrics lays out the Output file name field with room for the
+// longest message a refused name shows at this width, and for two lines at
+// least, as the JPEG fields keep. The field commits as it loses the focus to
 // a click, such as on Remove Selected below it, so a refusal that took new
 // room would move the clicked button from under the pointer before the click
 // ends.
 func (n *NativeView) outputNameMetrics(width int32, scale func(int32) int32, measure func(string, int32) int32) ui.DimensionMetrics {
-	return ui.DimensionMetrics{LabelHeight: scale(20), EditHeight: scale(28), ErrorHeight: max(scale(40), measure(n.outputName.Error.Text(), width)), Gap: scale(4)}
+	room := max(scale(40), measure(n.outputName.Error.Text(), width))
+	for _, refusal := range outputNameRefusals {
+		room = max(room, measure(ui.FormatError(ui.ErrorValidation, refusal), width))
+	}
+	return ui.DimensionMetrics{LabelHeight: scale(20), EditHeight: scale(28), ErrorHeight: room, Gap: scale(4)}
 }
 
 // buttonColumn returns the left edge and width of the index'th of a row of
@@ -574,7 +578,7 @@ func (n *NativeView) NativeCommand(id int32, notification uint16) bool {
 	}
 	if n.outputName.HandleCommand(id, notification) {
 		if notification == ui.NotificationEditKillFocus {
-			_ = n.commitOutputName()
+			_ = n.commitOutputName(true)
 		}
 		return true
 	}
@@ -1206,7 +1210,7 @@ func (n *NativeView) bindOutputName(id uint64) {
 // editing none, empty. Text the field refuses is not kept, and the warning
 // that says so is returned with dropped set, for the caller to show.
 func (n *NativeView) unbindOutputName() (notice ui.Notice, dropped bool) {
-	if err := n.commitOutputName(); err != nil {
+	if err := n.commitOutputName(false); err != nil {
 		if index, ok := n.inventory.IndexOf(n.nameFor); ok {
 			notice = ui.Notice{Kind: ui.NoticeWarning, Message: fmt.Sprintf(ui.OutputNameNotApplied, n.inventory.Item(index).Name, err)}
 			dropped = true
@@ -1223,9 +1227,11 @@ func (n *NativeView) unbindOutputName() (notice ui.Notice, dropped bool) {
 // the item's row, and says in the status area what the item's result will be
 // called. Text it refuses stays in the field, with why beside it (UX-003),
 // and the refusal is returned; the item keeps the name it had. The field
-// commits as it loses the keyboard focus, before a job starts, and before it
-// moves on to another item.
-func (n *NativeView) commitOutputName() error {
+// commits as it loses the keyboard focus, which announces a refusal, and,
+// quietly, before a job starts, whose section announces the same refusal, and
+// before it moves on to another item, whose warning says the text was not
+// kept.
+func (n *NativeView) commitOutputName(announce bool) error {
 	index, ok := n.inventory.IndexOf(n.nameFor)
 	if !ok {
 		return nil
@@ -1233,7 +1239,12 @@ func (n *NativeView) commitOutputName() error {
 	text := n.outputName.Edit.Text()
 	name, err := ParseOutputName(text)
 	if err != nil {
-		n.outputName.Error.SetText(ui.FormatError(ui.ErrorValidation, err))
+		message := ui.FormatError(ui.ErrorValidation, err)
+		if announce {
+			n.outputName.Error.SetText(message)
+		} else {
+			n.outputName.Error.SetTextQuietly(message)
+		}
 		return err
 	}
 	n.outputName.Error.SetText("")

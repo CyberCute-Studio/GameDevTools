@@ -70,6 +70,12 @@ const (
 	waClickActive   = 2
 	dlgcRadioButton = 0x0040
 
+	// vkLButton, vkRButton, and vkMButton are the mouse buttons' virtual-key
+	// codes, whose GetKeyState says whether each is held.
+	vkLButton = 0x01
+	vkRButton = 0x02
+	vkMButton = 0x04
+
 	sbVert          = 1
 	sbLineUp        = 0
 	sbLineDown      = 1
@@ -174,6 +180,8 @@ var (
 	procSetFocus                      = user32.NewProc("SetFocus")
 	procGetFocus                      = user32.NewProc("GetFocus")
 	procIsChild                       = user32.NewProc("IsChild")
+	procGetKeyState                   = user32.NewProc("GetKeyState")
+	procGetMessagePos                 = user32.NewProc("GetMessagePos")
 	procIsWindow                      = user32.NewProc("IsWindow")
 	procIsWindowVisible               = user32.NewProc("IsWindowVisible")
 	procIsWindowEnabled               = user32.NewProc("IsWindowEnabled")

@@ -755,6 +755,31 @@ func (s *nativeShell) announceModuleNotice() {
 	}
 }
 
+// pressedOn reports whether a mouse button is held down with the pointer over
+// the control, as while the click that gives it the focus is being made. Both
+// are read as of the message being handled, the press that is focusing it.
+// Tests substitute it.
+var pressedOn = func(control windows.Handle) bool {
+	held := false
+	for _, button := range []uintptr{vkLButton, vkRButton, vkMButton} {
+		if state, _, _ := procGetKeyState.Call(button); int16(state) < 0 {
+			held = true
+		}
+	}
+	if !held {
+		return false
+	}
+	var bounds rect
+	if r, _, _ := procGetWindowRect.Call(uintptr(control), uintptr(unsafe.Pointer(&bounds))); r == 0 {
+		return false
+	}
+	// GetMessagePos packs the pointer's screen coordinates as two signed
+	// 16-bit values, negative on a display left of or above the primary one.
+	position, _, _ := procGetMessagePos.Call()
+	x, y := int32(int16(position)), int32(int16(position>>16))
+	return x >= bounds.Left && x < bounds.Right && y >= bounds.Top && y < bounds.Bottom
+}
+
 // reportsFocus reports whether a WM_COMMAND notification from the control
 // says it gained the keyboard focus. A list box's LBN_SETFOCUS shares its
 // code, 4, with a combo box's CBN_KILLFOCUS, which arrives once the focus
@@ -1837,7 +1862,11 @@ func shellWindowProc(hwnd windows.Handle, message uint32, wParam uintptr, lParam
 		notification := highWord(wParam)
 		if shell != nil && reportsFocus(notification, lParam) {
 			shell.focus = windows.Handle(lParam)
-			if !shell.keepScroll {
+			// A control focused by a click is where the user clicked it, in
+			// view, and scrolling it would move it from under the pointer
+			// in the middle of the click: a list box would extend its
+			// selection to the row the pointer is then over.
+			if !shell.keepScroll && !pressedOn(windows.Handle(lParam)) {
 				shell.ensureControlVisible(windows.Handle(lParam))
 			}
 			// Set-focus notifications also reach the owning module view: the

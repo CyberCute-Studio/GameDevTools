@@ -105,6 +105,13 @@ func TestPreviewerDeliversOnlyTheLatestRequest(t *testing.T) {
 	wait("first")
 	previews.Request(2, "replaced")
 	previews.Request(3, "latest")
+	// The cancelled preview has not stopped, well within the previewer's
+	// patience, so the latest waits for it.
+	select {
+	case path := <-started:
+		t.Fatalf("made the preview of %q before the cancelled one stopped", path)
+	case <-time.After(200 * time.Millisecond):
+	}
 	close(releaseFirst)
 	wait("latest")
 	select {
@@ -130,43 +137,129 @@ func TestPreviewerDeliversOnlyTheLatestRequest(t *testing.T) {
 	}
 }
 
+// TestPreviewerSetsAsideAPreviewThatDoesNotStop pins that a preview whose read
+// blocks in the operating system, which never observes its cancellation,
+// holds up the next one only for the previewer's patience: its worker is then
+// set aside, the requested preview is made and delivered, and the one set
+// aside delivers nothing once it returns.
+func TestPreviewerSetsAsideAPreviewThatDoesNotStop(t *testing.T) {
+	started := make(chan string, 8)
+	unblock := make(chan struct{})
+	returned := make(chan struct{})
+	produce := func(ctx context.Context, path string) (*image.NRGBA, error) {
+		started <- path
+		if path == "blocked" {
+			// A read blocked in the operating system ignores its context.
+			defer close(returned)
+			<-unblock
+		}
+		return image.NewNRGBA(image.Rect(0, 0, 1, 1)), nil
+	}
+	delivered := make(chan previewResult, 8)
+	previews := newPreviewer(produce, func(result previewResult) { delivered <- result })
+	previews.patience = 50 * time.Millisecond
+	defer previews.Close()
+	wait := func(want string) {
+		t.Helper()
+		select {
+		case got := <-started:
+			if got != want {
+				t.Fatalf("made the preview of %q, want %q", got, want)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("the preview of %q was not made", want)
+		}
+	}
+
+	previews.Request(1, "blocked")
+	wait("blocked")
+	previews.Request(2, "local")
+	wait("local")
+	select {
+	case result := <-delivered:
+		if result.id != 2 || result.err != nil || result.picture == nil {
+			t.Fatalf("delivered %+v, want the preview of the local image", result)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the preview requested after the blocked one was not delivered")
+	}
+
+	// A worker serves later requests while the one set aside is still
+	// blocked.
+	previews.Request(3, "later")
+	wait("later")
+	select {
+	case result := <-delivered:
+		if result.id != 3 {
+			t.Fatalf("delivered %+v, want the later preview", result)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the later preview was not delivered")
+	}
+	close(unblock)
+	<-returned
+	select {
+	case result := <-delivered:
+		t.Fatalf("the preview set aside delivered %+v", result)
+	case <-time.After(200 * time.Millisecond):
+	}
+}
+
 // TestMakePreviewFitsTheSource pins the preview's picture (RSZ-051): a large
 // source is scaled down to fit within previewMaxSide, proportions kept, a
 // small one keeps its size, its pixels come through, a source that cannot be
-// decoded fails, and a large decode hands its memory back (NFR-014).
+// decoded fails, and making a preview that allocated a large amount hands it
+// back, whether it succeeded or failed part-way, as a cancelled one does
+// (NFR-014).
 func TestMakePreviewFitsTheSource(t *testing.T) {
 	directory := t.TempDir()
 	released := 0
 	release := releasePreviewMemory
 	releasePreviewMemory = func() { released++ }
 	t.Cleanup(func() { releasePreviewMemory = release })
+	bounds := func(picture *image.NRGBA) any {
+		if picture == nil {
+			return "no picture"
+		}
+		return picture.Rect
+	}
+	fits := func(picture *image.NRGBA, err error, want image.Rectangle) bool {
+		return err == nil && picture != nil && picture.Rect == want
+	}
 
 	wide := writeFixture(t, directory, "wide.png", fixturePNG(t, fixtureFill(1000, 500, fixtureRed)))
 	picture, err := makePreview(context.Background(), wide)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := picture.Rect; got != image.Rect(0, 0, 512, 256) {
-		t.Fatalf("1000 × 500 preview = %v, want 512 × 256", got)
+	if !fits(picture, err, image.Rect(0, 0, 512, 256)) {
+		t.Fatalf("1000 × 500 preview = %v, %v; want 512 × 256", bounds(picture), err)
 	}
 	if got := picture.NRGBAAt(256, 128); got != fixtureRed {
 		t.Fatalf("preview pixel = %v, want %v", got, fixtureRed)
 	}
 
 	small := writeFixture(t, directory, "small.jpg", fixtureJPEG(t, fixtureFill(40, 20, fixtureBlue)))
-	if picture, err = makePreview(context.Background(), small); err != nil || picture.Rect != image.Rect(0, 0, 40, 20) {
-		t.Fatalf("40 × 20 preview = %v, %v", picture, err)
+	if picture, err = makePreview(context.Background(), small); !fits(picture, err, image.Rect(0, 0, 40, 20)) {
+		t.Fatalf("40 × 20 preview = %v, %v", bounds(picture), err)
 	}
 	if released != 0 {
 		t.Fatalf("small decodes released memory %d times", released)
 	}
 
-	large := writeFixture(t, directory, "large.png", fixturePNG(t, fixtureFill(4200, 4096, fixtureBlue)))
-	if picture, err = makePreview(context.Background(), large); err != nil || picture.Rect != image.Rect(0, 0, 512, 499) {
-		t.Fatalf("4200 × 4096 preview = %v, %v", picture.Rect, err)
+	content := fixturePNG(t, fixtureFill(4200, 4096, fixtureBlue))
+	large := writeFixture(t, directory, "large.png", content)
+	if picture, err = makePreview(context.Background(), large); !fits(picture, err, image.Rect(0, 0, 512, 499)) {
+		t.Fatalf("4200 × 4096 preview = %v, %v", bounds(picture), err)
 	}
 	if released != 1 {
 		t.Fatalf("a large decode released memory %d times, want once", released)
+	}
+	// Cut short, the source fails once its pixels are allocated, as one
+	// cancelled part-way does.
+	cut := writeFixture(t, directory, "cut.png", content[:len(content)/2])
+	if picture, err = makePreview(context.Background(), cut); err == nil {
+		t.Fatalf("a source cut short gave a preview %v", bounds(picture))
+	}
+	if released != 2 {
+		t.Fatalf("a large decode that failed part-way released memory %d times in all, want twice", released)
 	}
 
 	if _, err := makePreview(context.Background(), filepath.Join(directory, "missing.png")); err == nil {
@@ -176,5 +269,8 @@ func TestMakePreviewFitsTheSource(t *testing.T) {
 	cancel()
 	if _, err := makePreview(ctx, wide); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a cancelled preview returned %v", err)
+	}
+	if released != 2 {
+		t.Fatalf("previews that allocated little released memory, %d releases in all", released)
 	}
 }

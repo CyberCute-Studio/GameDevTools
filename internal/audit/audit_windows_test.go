@@ -128,7 +128,7 @@ var reviewedProcedures = []string{
 	"EnumDisplayMonitors", "ExcludeClipRect", "FillRect", "FindWindowExW", "FindWindowW", "FlashWindowEx",
 	"GetAncestor", "GetClientRect", "GetCursorPos", "GetDC", "GetDpiForMonitor", "GetDpiForWindow",
 	"GetFocus", "GetForegroundWindow", "GetGUIThreadInfo", "GetKeyState", "GetLastActivePopup",
-	"GetMessageW", "GetModuleHandleW", "GetMonitorInfoW", "GetNextDlgTabItem", "GetOpenFileNameW",
+	"GetMessagePos", "GetMessageW", "GetModuleHandleW", "GetMonitorInfoW", "GetNextDlgTabItem", "GetOpenFileNameW",
 	"GetParent", "GetScrollInfo", "GetSysColor", "GetSysColorBrush", "GetSystemMetrics", "GetTextFaceW",
 	"GetTextMetricsW", "GetWindowDC", "GetWindowPlacement", "GetWindowRect", "GetWindowTextLengthW",
 	"GetWindowTextW", "GetWindowThreadProcessId", "GlobalAlloc", "GlobalFree", "GlobalLock",

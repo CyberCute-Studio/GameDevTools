@@ -913,10 +913,11 @@ func TestShellRegistersDropsOnlyWhileAvailable(t *testing.T) {
 // action's place scrolls above the top of the window, the action stays at the
 // top, on the band, which covers the content scrolling beneath it; the
 // controls above the band in the z-order, such as the module's title, are
-// clipped to the part below it; a control given the focus beneath the band is
-// scrolled out from under it; a page is the part of the window below the
-// band, a page that pins the action included; and scrolling back returns the
-// action to its place and hides the band.
+// clipped to the part below it; a control given the keyboard focus beneath
+// the band is scrolled out from under it, and one focused by a click on its
+// part below the band stays under the pointer; a page is the part of the
+// window below the band, a page that pins the action included; and scrolling
+// back returns the action to its place and hides the band.
 func TestShellPinsThePrimaryActionWhileScrolled(t *testing.T) {
 	const wmNCHitTest, htClient, wsVisible = 0x0084, 1, 0x10000000
 	native := &availabilityView{recordingNativeView: recordingNativeView{height: 2000}, available: true}
@@ -975,6 +976,15 @@ func TestShellPinsThePrimaryActionWhileScrolled(t *testing.T) {
 	}
 	beneath.Move(action.Left, band.Bottom-20, 120, 36)
 	const bnSetFocusNotification = 6
+	// Focused by a click on the part below the band, the control stays under
+	// the pointer.
+	pressed := pressedOn
+	pressedOn = func(control windows.Handle) bool { return control == beneath.Handle() }
+	procSendMessageW.Call(uintptr(shell.hwnd), wmCommand, uintptr(207)|uintptr(bnSetFocusNotification)<<16, uintptr(beneath.Handle()))
+	pressedOn = pressed
+	if shell.scrollY != 1000 {
+		t.Fatalf("a control focused by a click beneath the band scrolled the view to %d, want it kept at 1000", shell.scrollY)
+	}
 	procSendMessageW.Call(uintptr(shell.hwnd), wmCommand, uintptr(207)|uintptr(bnSetFocusNotification)<<16, uintptr(beneath.Handle()))
 	if shell.scrollY != 1000-20 {
 		t.Fatalf("a control focused beneath the band scrolled the view to %d, want %d", shell.scrollY, 1000-20)
