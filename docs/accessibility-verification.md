@@ -87,7 +87,7 @@ Tab order of each view, from its navigation button, with the name a screen reade
 | Start Capture | Start Resize | Restore Default Settings (added in QLT-02) |
 | The selected capture mode | Cancel Resize, Open Output Folder (when they apply) | |
 | Display (Full Display only) | Source images | |
-| Save format | Full path | |
+| Save format | Full path, Output file name (one image selected) | |
 | JPEG quality (1–100) (JPEG only) | Add Images…, Remove Selected, Clear List | |
 | Global shortcut | Output folder | |
 | Output folder | Browse… | |
@@ -102,7 +102,7 @@ Keys beyond Tab:
 
 - **Navigation and radio groups.** Up and Down move between the modules, the capture modes, and the collision policies, selecting each and wrapping from the last to the first and back, as in any Windows radio group.
 - **Combo boxes.** Up and Down change the selection, and Alt+Down opens the list.
-- **Access keys.** Alt with the underlined letter focuses a field, or the selected button of a radio group. Screenshot uses C (capture mode), D (display), F (save format), Q (JPEG quality), G (global shortcut), O (output folder), B (Browse), P (presets), N (name), W (width), and H (height). Image Resizer uses I (Add Images), S (source images), A (full path), R (Remove Selected), C (Clear List), O, B, M (output format), Q, J (JPEG transparency background), X (collision policy), P, N, W, H, and F (fitting mode). Settings uses R (Restore Default Settings). `app.TestMnemonicsAreUniqueInEachModule` pins that no two visible controls in a view share one.
+- **Access keys.** Alt with the underlined letter focuses a field, or the selected button of a radio group. Screenshot uses C (capture mode), D (display), F (save format), Q (JPEG quality), G (global shortcut), O (output folder), B (Browse), P (presets), N (name), W (width), and H (height). Image Resizer uses I (Add Images), S (source images), A (full path), L (output file name, added in RSZ-10), R (Remove Selected), C (Clear List), O, B, M (output format), Q, J (JPEG transparency background), X (collision policy), P, N, W, H, and F (fitting mode). Settings uses R (Restore Default Settings). `app.TestMnemonicsAreUniqueInEachModule` pins that no two visible controls in a view share one.
 - **Enter and Space.** Either presses the focused button. Enter in a field does not press Start Capture or Start Resize: Enter in the global shortcut or preset name field is easily meant as applying what was typed, so the primary action is reached with Tab, directly after the navigation.
 - **Capture toolbar.** A Free Rectangle session starts in W (px), and a Preset Rectangle session on the toolbar itself. Tab moves between W (px), H (px), Capture, and Cancel, skipping Capture while it is disabled, before a selection exists; Tab out of a filled W and H creates the typed selection first and lands on Capture. Enter in a dimension field applies the size, or, with nothing drawn, creates a selection of that size. Elsewhere on the toolbar, Enter presses Capture. A draw is meant to hand the focus from a dimension field to the toolbar, so that Enter then presses Capture, which `overlay.TestOverlayDragDrawsAndCapturesSelection` shows with mouse messages sent straight to the overlay. On the release candidate a draw with a real mouse made the overlay the active window instead, so Enter and Tab did nothing until the toolbar was clicked, as the [release candidate record](release-candidate.md#found-and-left-for-later) found. REL-02C makes the overlay answer Windows' mouse-activation request with MA_NOACTIVATE, so a press never takes the activation from the toolbar, which `overlay.TestPressOnTheOverlayLeavesTheToolbarTheKeyboard` shows by answering that request as Windows does; a real mouse confirms it only in manual check M15 on the next candidate. The arrow keys nudge the selection outside the fields (Shift for ten pixels), and Escape or Alt+F4 cancels. When the toolbar is activated again, by the global shortcut or a click on its background (as a tool window it is not in the Alt+Tab list), the control that had the focus gets it back; with nothing drawn, switching away from a dimension field commits nothing, so the size finished there is still centered.
 
@@ -120,6 +120,8 @@ Standard Win32 controls are exposed to screen readers by Windows' own UI Automat
 | The Image Resizer's detail line for the selected image | When it changes as the selection moves or the image's content check ends. A resize job's changes to it, the selected image's state from Pending to its outcome, are shown without being announced, as the job section announces the job |
 
 Live regions are polite: the screen reader finishes what it is reading first.
+
+The Image Resizer's preview of the selected image (RSZ-10) is not a live region, as the detail line already announces the image as the selection moves. Its name, which a screen reader reads on reaching it, is the image's name, or why there is no preview.
 
 ## Contrast
 

@@ -121,7 +121,7 @@ var reviewedLibraries = []string{
 var reviewedProcedures = []string{
 	"AllowSetForegroundWindow", "BeginPaint", "BitBlt", "CallWindowProcW", "CloseClipboard", "CloseHandle", "CoCreateInstance",
 	"CoInitializeEx", "CoTaskMemFree", "CoUninitialize", "CommDlgExtendedError", "CreateCompatibleDC",
-	"CreateDIBSection", "CreateFontIndirectW", "CreateMutexW", "CreateSolidBrush", "CreateWindowExW",
+	"CreateDIBSection", "CreateFontIndirectW", "CreateMutexW", "CreateRectRgn", "CreateSolidBrush", "CreateWindowExW",
 	"DefWindowProcW", "DeleteDC", "DeleteObject", "DestroyWindow", "DispatchMessageW", "DragAcceptFiles",
 	"DragFinish", "DragQueryFileW", "DrawIconEx", "DrawTextW", "DwmFlush", "DwmSetWindowAttribute",
 	"EmptyClipboard", "EnableWindow", "EndMenu", "EndPaint", "EnumChildWindows", "EnumDisplayDevicesW",
@@ -140,7 +140,7 @@ var reviewedProcedures = []string{
 	"SHBrowseForFolderW", "SHGetPathFromIDListW", "SelectObject", "SendMessageW", "SetBkColor",
 	"SetBkMode", "SetCapture", "SetClipboardData", "SetCursor", "SetFocus", "SetForegroundWindow",
 	"SetProcessDpiAwarenessContext", "SetScrollInfo", "SetTextColor", "SetTimer", "SetWindowLongPtrW",
-	"SetWindowPos", "SetWindowTextW", "SetWindowTheme", "ShellExecuteExW", "ShowWindow",
+	"SetWindowPos", "SetWindowRgn", "SetWindowTextW", "SetWindowTheme", "ShellExecuteExW", "ShowWindow",
 	"SystemParametersInfoW", "TrackMouseEvent", "TranslateMessage", "UnregisterHotKey",
 	"UpdateLayeredWindowIndirect", "UpdateWindow", "WindowFromPoint",
 }
