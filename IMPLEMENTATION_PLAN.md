@@ -1,7 +1,7 @@
 # CyberCute Dev Tools — Implementation Plan
 
 **Document status:** Living document\
-**Version:** 1.19\
+**Version:** 1.20\
 **Last updated:** 2026-12-11\
 **Source requirements:** [PRD.md](PRD.md)\
 **Overall status:** In Progress
@@ -34,9 +34,9 @@ Each numbered item represents exactly one PR. Items are listed in implementation
 | M2 — Image Resizer module | 19–27 | In Progress |
 | M3 — Cross-cutting quality and hardening | 28–36 | In Progress |
 | M4 — Distribution and release | 37–46 | In Progress |
-| M5 — Improvements after the first release | 47–48 | In Progress |
+| M5 — Improvements after the first release | 47–48 | Done |
 
-37 of the 48 items are Done. The eleven still open, and what each waits on:
+39 of the 48 items are Done. The nine still open, and what each waits on:
 
 | Item | Status | Waits on |
 |---|---|---|
@@ -49,8 +49,6 @@ Each numbered item represents exactly one PR. Items are listed in implementation
 | REL-02 | In Progress | Manual check M1, the clean-machine walkthrough of the documentation |
 | UX-01 | In Progress | Its pull request's review and merge |
 | REL-03 | Blocked | The blockers its Notes list |
-| RSZ-10 | In Progress | The 1.2.0 pre-release, built once RSZ-10A is merged |
-| RSZ-10A | In Progress | Its pull request's review and merge |
 
 The manual checks are listed in [docs/testing.md](docs/testing.md#manual-pre-release-checks), and REL-03 runs them.
 
@@ -413,22 +411,22 @@ The manual checks are listed in [docs/testing.md](docs/testing.md#manual-pre-rel
 
 ## 9. Milestone M5 — Improvements after the first release
 
-**Milestone status:** In Progress — RSZ-10 and RSZ-10A are In Progress\
+**Milestone status:** Done — RSZ-10 and RSZ-10A are Done, and the 1.2.0 pre-release is published and verified\
 **Goal:** Add the features the project owner asks for after the first release, each with the pre-release that carries it.
 
 47. **RSZ-10 — Keep the primary action in reach, preview the selected image, and name each output; publish 1.2.0**
-    - **Status:** In Progress | **PR:** [#50](https://github.com/CyberCute-Studio/GameDevTools/pull/50) | **Depends on:** REL-05
+    - **Status:** Done | **PR:** [#50](https://github.com/CyberCute-Studio/GameDevTools/pull/50) | **Depends on:** REL-05
     - **Requirements:** APP-009, RSZ-031, RSZ-051, AC-R16; RSZ-005, RSZ-023, and UX-003, UX-006 for the new controls.
     - **Deliver:** The shell's primary action pinned on a band at the top of the window, in every module, once its place scrolls out of view, with the tab order unchanged and a control focused beneath the band scrolled out from under it; a preview of the first selected source image beside the source list, below it in a narrow window, made off the GUI thread one at a time; an Output file name field for the one selected image, whose name the row shows, the job's planner uses with the encoded format's extension, and the collision policies treat as a source's own; and the 1.2.0 GitHub pre-release for Windows on Arm, tagged on the merged commit, carrying the arm64 ZIP and its checksum file.
     - **Verify:** Run the whole suite and the package checks; look at both modules scrolled and unscrolled, the preview of PNG, JPEG, transparent, and oriented images, and a renamed output on screen; build the arm64 ZIP from the merged commit twice with identical bytes and pass `scripts/verify-package.ps1` on it on Windows on Arm; publish v1.2.0 and confirm that the published ZIP and checksum file are the ones built.
-    - **Notes:** Started by explicit request: the project owner asked for Start Resize to stay reachable while scrolled, a preview of the selected source, and an output file name for every source, with a release after, and chose the pinned action in every module, the preview as a pane always shown beside the list, the name typed without its extension for the selected image, and 1.2.0 as a pre-release for Windows on Arm (PRD 1.14). REL-03's blockers still hold for a full release.
+    - **Notes:** Started by explicit request: the project owner asked for Start Resize to stay reachable while scrolled, a preview of the selected source, and an output file name for every source, with a release after, and chose the pinned action in every module, the preview as a pane always shown beside the list, the name typed without its extension for the selected image, and 1.2.0 as a pre-release for Windows on Arm (PRD 1.14). REL-03's blockers still hold for a full release. Four review rounds at xhigh ran on the pull request; rounds 1 to 3 found twelve medium findings, all fixed with every lower one, and round 4 found nothing above low. The new controls were looked at through `PrintWindow` captures of a real main window at 100%, wide and narrow, scrolled and not, in both modules. CI passed on the pull request's head, `1d5b91e`, which merged as `37a5fe5`. The release candidate built from that merge passed every package check, but its vulnerability scan found six Go standard-library advisories, which RSZ-10A fixed by moving to go1.27.5. Published on 2026-12-11 as the pre-release [v1.2.0](https://github.com/CyberCute-Studio/GameDevTools/releases/tag/v1.2.0), tagged on `8dcfe9e`, the merge of #51. Verified on Windows 11 Home 26H2, build 26300, on ARM64: two builds from that commit gave the same `cybercute-dev-tools-1.2.0-windows-arm64.zip`, SHA-256 `1746c527287f02124ed12d9292a6e310cf3f6f830ffa54662e779ef8fbcdd2d5`, built with go1.27.5; `scripts/verify-package.ps1` passed all nine checks on it; govulncheck v1.10.0 found no vulnerabilities in its executable; the downloaded ZIP and checksum file are byte-identical to the build; and a folder extracted from the published v1.1.0 ZIP, started with its profile folders in a scratch workspace, showed its update window at 0.24 s, exited 0, and started 1.2.0, whose main window appeared at 2.45 s, its executable byte-identical to the published one and its log holding only `update.install/installed`.
 
 48. **RSZ-10A — Build with go1.27.5 for the standard-library fixes RSZ-10's release found**
-    - **Status:** In Progress | **PR:** [#51](https://github.com/CyberCute-Studio/GameDevTools/pull/51) | **Depends on:** RSZ-10
+    - **Status:** Done | **PR:** [#51](https://github.com/CyberCute-Studio/GameDevTools/pull/51) | **Depends on:** RSZ-10
     - **Requirements:** NFR-033, TECH-007.
     - **Deliver:** `go.mod` pinning the go1.27.5 toolchain, which fixes the six Go standard-library vulnerabilities the 1.2.0 release candidate's scan found in go1.27.4, and the README, third-party notices, and privacy record naming it.
     - **Verify:** Scan the go1.27.5 build in binary mode and the windows/arm64 and windows/amd64 builds in source mode with govulncheck, run the whole suite and the package checks, and confirm that CI's toolchain check passes on the release executable.
-    - **Notes:** RSZ-10's Verify step scanned the 1.2.0 release candidate, built from RSZ-10's merged commit with go1.27.4, and found GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051, and GO-2026-7052, which the update check's HTTP client and JSON decoding reach; the published 1.1.0 has them too. The project owner chose to move to go1.27.5 before publishing 1.2.0 rather than publish the candidate. The candidate was not published, and 1.2.0 is built from this item's merged commit.
+    - **Notes:** RSZ-10's Verify step scanned the 1.2.0 release candidate, built from RSZ-10's merged commit with go1.27.4, and found GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051, and GO-2026-7052, which the update check's HTTP client and JSON decoding reach; the published 1.1.0 has them too. The project owner chose to move to go1.27.5 before publishing 1.2.0 rather than publish the candidate. The candidate was not published, and 1.2.0 is built from this item's merged commit. CI passed on the pull request's head, `61325ab`, the validation matrix included, and it merged as `8dcfe9e`. On go1.27.5 the binary scan of the windows/arm64 build and the source scans of the windows/arm64 and windows/amd64 builds found no vulnerabilities, the whole suite passed, and the published 1.2.0 executable scans clean too.
 
 **M5 exit criteria:** Each item's pull request is merged with CI green and its pre-release published and verified.
 
@@ -481,3 +479,4 @@ This map is a planning aid, not a replacement for requirement references on indi
 | 1.17 | 2026-11-26 | REL-05: marked Done, as its pull request merged with CI green and the published v1.1.0 pre-release passed its Verify step, a release folder updating itself to it among them; recorded the results. |
 | 1.18 | 2026-12-10 | Added milestone M5 for the improvements after the first release, with RSZ-10: the primary action pinned while scrolled, the preview of the selected image, an output name for each image, and the 1.2.0 pre-release that carries them (PRD 1.14). |
 | 1.19 | 2026-12-11 | Inserted RSZ-10A, the move to go1.27.5 for the standard-library vulnerabilities RSZ-10's release candidate scan found; RSZ-10's 1.2.0 pre-release is built once it is merged. |
+| 1.20 | 2026-12-11 | RSZ-10 and RSZ-10A: marked Done, as their pull requests merged with CI green and the published v1.2.0 pre-release passed RSZ-10's Verify step, a v1.1.0 folder updating itself to it among them; milestone M5 is Done; recorded the results. |
