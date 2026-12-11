@@ -2035,3 +2035,81 @@ func TestPrepareNeverOverwritesASource(t *testing.T) {
 		}
 	}
 }
+
+// TestValidateName pins which output names a user may give a source
+// (RSZ-031): any name a file may have once its extension follows, of up to
+// MaxNameLength UTF-16 code units, DEL included, and none with a character
+// Windows forbids in a file name: a control character below 0x20 or one of
+// \ / : * ? " < > |.
+func TestValidateName(t *testing.T) {
+	for _, name := range []string{"hero", "map.tiles", "hero ", " hero", "hero.", "..", "Ünïcode 精灵", "NUL", "a\x7f", strings.Repeat("a", MaxNameLength), strings.Repeat("😀", MaxNameLength/2)} {
+		if err := ValidateName(name); err != nil {
+			t.Errorf("ValidateName(%q) = %v", name, err)
+		}
+	}
+	for _, name := range []string{"a/b", `a\b`, "a:b", "a*", "a?", `a"`, "a<", "a>", "a|b", "a\x00", "a\tb", "a\x1f"} {
+		if err := ValidateName(name); !errors.Is(err, ErrNameCharacter) {
+			t.Errorf("ValidateName(%q) = %v, want ErrNameCharacter", name, err)
+		}
+	}
+	for _, name := range []string{strings.Repeat("a", MaxNameLength+1), strings.Repeat("😀", MaxNameLength/2+1)} {
+		if err := ValidateName(name); !errors.Is(err, ErrNameLength) {
+			t.Errorf("ValidateName(%d bytes) = %v, want ErrNameLength", len(name), err)
+		}
+	}
+	if err := ValidateName(""); err == nil {
+		t.Error("ValidateName accepted an empty name")
+	}
+}
+
+// TestPrepareUsesTheOutputNameGiven pins RSZ-031 in the plan: a source given
+// an output name is planned under that name with the extension of its
+// encoded format, whatever its own name, and the policies apply to the name
+// as to a source's own: two sources whose names meet, given or their own,
+// are told apart in request order, the later numbered under Rename, and an
+// existing file keeps its name. A source given no name keeps its own, and a
+// name given is never planned onto a listed source. A request whose name ValidateName
+// refuses is refused whole.
+func TestPrepareUsesTheOutputNameGiven(t *testing.T) {
+	in := t.TempDir()
+	named := func(source Source, name string) Source {
+		source.Name = name
+		return source
+	}
+	out := filepath.Join(t.TempDir(), "out")
+	writeFile(t, filepath.Join(out, "taken.png"), "existing")
+	sources := []Source{
+		named(jpeg(filepath.Join(in, "photo.jpg")), "hero"),
+		named(png(filepath.Join(in, "a.png")), "sprite"),
+		named(png(filepath.Join(in, "b.png")), "sprite"),
+		png(filepath.Join(in, "hero.png")),
+		named(png(filepath.Join(in, "c.png")), "taken"),
+		named(png(filepath.Join(in, "d.png")), "photo"),
+	}
+	request := jobRequest(out, CollisionRename, sources...)
+	request.Format = FormatPNG
+	plan := mustPrepare(t, request)
+	assertItems(t, plan, []expect{
+		{name: "hero.png", action: ActionCreate, reason: ReasonNone},
+		{name: "sprite.png", action: ActionCreate, reason: ReasonNone},
+		{name: "sprite_2.png", action: ActionCreate, reason: ReasonDuplicate},
+		{name: "hero_2.png", action: ActionCreate, reason: ReasonDuplicate},
+		{name: "taken_2.png", action: ActionCreate, reason: ReasonExists},
+		{name: "photo.png", action: ActionCreate, reason: ReasonNone},
+	})
+
+	// A name given onto a listed source's own path is renamed, as a source's
+	// own name would be (RSZ-026).
+	request = jobRequest(in, CollisionRename, named(png(filepath.Join(in, "a.png")), "b"), png(filepath.Join(in, "b.png")))
+	plan = mustPrepare(t, request)
+	if got := filepath.Base(plan.Items[0].Destination); got != "b_2.png" || plan.Items[0].Reason != ReasonSource {
+		t.Fatalf("a name given onto a source planned %s for %v, want b_2.png for ReasonSource", got, plan.Items[0].Reason)
+	}
+
+	for _, name := range []string{`..\escape`, "a:b"} {
+		request = jobRequest(out, CollisionRename, named(png(filepath.Join(in, "a.png")), name))
+		if _, err := Prepare(context.Background(), request); !errors.Is(err, ErrNameCharacter) {
+			t.Errorf("Prepare with the name %q = %v, want ErrNameCharacter", name, err)
+		}
+	}
+}

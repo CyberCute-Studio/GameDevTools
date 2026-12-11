@@ -1,8 +1,8 @@
 # CyberCute Dev Tools — Product Requirements Document
 
 **Document status:** Draft for review\
-**Version:** 1.13\
-**Last updated:** 2026-11-26\
+**Version:** 1.14\
+**Last updated:** 2026-12-10\
 **Product name:** CyberCute Dev Tools\
 **Platform:** Windows desktop\
 **Implementation language:** Go\
@@ -142,6 +142,8 @@ The initial release is successful when:
 **APP-004 (P0):** Starting a capture or resizing job must not destroy unsaved preset edits or the other module's current state without warning.
 
 **APP-005 (P1):** The application should use a single-instance model so that global shortcuts and settings do not conflict across instances. A second launch should activate the existing window.
+
+**APP-009 (P1):** The current module's primary action should stay visible and usable however far its view is scrolled: once its place in the view scrolls out of sight, the action should be pinned at the top of the main window, over the content scrolling beneath it, until its place returns.
 
 ### 8.2 Module presets
 
@@ -331,7 +333,7 @@ The application keeps itself current the way a game launcher does: as it starts,
 
 1. Open Image Resizer.
 2. Add PNG/JPEG files through a file picker or drag-and-drop.
-3. Review the input list and remove unwanted items.
+3. Review the input list, preview an image, name any output differently from its source, and remove unwanted items.
 4. Select a resize preset and inspect its dimensions and fitting mode.
 5. Choose output folder, output format, and JPEG quality where applicable.
 6. Review the collision policy and start the job.
@@ -357,6 +359,8 @@ The application keeps itself current the way a game launcher does: as it starts,
 **RSZ-008 (P1):** Dragging a folder may add supported files directly inside that folder. Recursive folder processing is not required in the initial release; if folder drop is not implemented, the UI must direct users to multi-file selection instead.
 
 **RSZ-009 (P0):** Input files must be opened read-only and never modified by the resize job.
+
+**RSZ-051 (P1):** Selecting an input should show a preview of the selected image beside the input list, upright and scaled down to fit, made without blocking the GUI. An input that cannot be resized, or is still being checked, should show why there is no preview instead.
 
 ### 10.3 Resize presets and fitting behavior
 
@@ -407,6 +411,8 @@ Each Image Resizer preset contains width, height, and one fitting mode. Both ups
 **RSZ-029 (P0):** JPEG quality must be configurable from 1–100 and default to 90.
 
 **RSZ-030 (P0):** The app must create the output folder if it does not exist and report permission, invalid-path, disk-full, and other write failures clearly.
+
+**RSZ-031 (P1):** The user should be able to give each input its own output file name, without an extension, which then replaces the source base filename of RSZ-023; an input given none keeps its source base filename. The extension still matches the encoded output format, and the collision policy applies to the name given as to any other. A name that is not a valid Windows file name must be refused next to the field, with how to correct it.
 
 ### 10.5 Batch execution and results
 
@@ -638,6 +644,9 @@ Given a destination that becomes unwritable during a job, when an item fails, th
 **AC-R15 — Independent presets**\
 Given a custom 640 × 480 Screenshot preset, when Image Resizer presets are viewed, then that preset is absent unless separately created there.
 
+**AC-R16 — Output names**\
+Given two sources, one given the output name `hero` and one given none, and PNG output, when resized, then the first result is `hero.png`, the second keeps its source base filename with `.png`, and neither source changes.
+
 ### 15.3 Shared acceptance
 
 **AC-A01 — Persistence:** Custom presets and settings survive a normal restart.\
@@ -737,6 +746,7 @@ For clarity, the following choices have been made and should not be reopened wit
 - The initial release ships as a portable ZIP, with no installer, one for each architecture (NFR-004). The project owner decided in REL-04 that the first release, 1.0.0, ships the ZIP for Windows on Arm (arm64) alone, published on GitHub as a pre-release while REL-03's release blockers remain. It has no ZIP for 64-bit Intel/AMD Windows (x64), as no x64 hardware has run it (QLT-04A).
 - The initial release is not code-signed. Each ZIP has a published SHA-256 checksum, and the packaged README explains the Windows SmartScreen warning.
 - The application updates itself at startup, as a game launcher does (section 8.3). The project owner decided this in REL-05 (PRD 1.13), replacing REL-01's decision that it never checks for updates, and chose the details: the check is always on, with no setting to turn it off; it reads the GitHub releases of the repository, which the owner made public so that the application can read them without a token, and counts pre-releases, as every release so far is one; a download is trusted when it matches the SHA-256 checksum file its release publishes, the same check a manual download asks of the user, with no signature of its own; and an update installs without asking, though the user can skip it until it starts to install. Only a folder extracted from a release ZIP is updated, and users of 1.0.0, which has no update check, update to 1.1.0 by replacing the extracted folder's files with those from its ZIP.
+- The project owner decided in RSZ-10 (PRD 1.14) that the primary action pinned at the top of the window while its view is scrolled (APP-009) is every module's, Start Capture as well as Start Resize; that the preview of the selected image (RSZ-051) is a pane always shown beside the source list, or below it in a narrow window; that an output name (RSZ-031) is typed, without its extension, in a field for the one image selected, a typed `.png`, `.jpg`, or `.jpeg` being dropped as the output format decides the extension; and that the release carrying them, 1.2.0, is a GitHub pre-release for Windows on Arm, as 1.0.0 and 1.1.0 are.
 - The ZIP carries the user documentation, as a user guide and release notes in plain text, so that it is available offline beside the executable. [docs/traceability.md](docs/traceability.md) records each requirement's implementation, evidence, and status.
 - CyberCute Dev Tools is released under the MIT License. The repository's `LICENSE` and the ZIP's `LICENSE.txt` carry it.
 
@@ -758,3 +768,4 @@ For clarity, the following choices have been made and should not be reopened wit
 | 1.11 | 2026-11-25 | UX-01: recorded the project owner's decision to give the application one dark theme, kept when Windows apps are set to light, with the contrast themes still followed, replacing the light system-color theme of PRD 1.1 (section 20); a light theme is now the future consideration (section 18). No numbered requirement changed. |
 | 1.12 | 2026-11-26 | REL-04: recorded the project owner's decision to publish the first release, 1.0.0, for Windows on Arm alone, as a GitHub pre-release, and made Windows on Arm (arm64) a target beside x64 (NFR-004, section 20). NFR-004's text changed. |
 | 1.13 | 2026-11-26 | REL-05: recorded the project owner's decision that the application updates itself at startup from the repository's GitHub releases, replacing REL-01's decision of no automatic updates (sections 7, 18, 19, and 20); added section 8.3 with APP-006 through APP-008 and the update scenario AC-A06; and named the update in NFR-031, NFR-032, and AC-A02, whose texts changed. |
+| 1.14 | 2026-12-10 | RSZ-10: added APP-009, the primary action pinned while its view is scrolled; RSZ-051, the preview of the selected input; RSZ-031, an output name for each input; and the acceptance scenario AC-R16; recorded the project owner's choices for them and for the 1.2.0 pre-release that carries them (sections 8.1, 10.1, 10.2, 10.4, 15.2, and 20). No existing requirement's text changed.

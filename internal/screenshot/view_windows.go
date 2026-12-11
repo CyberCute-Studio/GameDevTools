@@ -52,6 +52,7 @@ var (
 	procViewGetWindowRect       = viewUser32.NewProc("GetWindowRect")
 	procViewWindowFromPoint     = viewUser32.NewProc("WindowFromPoint")
 	procViewGetAncestor         = viewUser32.NewProc("GetAncestor")
+	procViewIsChild             = viewUser32.NewProc("IsChild")
 	procViewGetClientRect       = viewUser32.NewProc("GetClientRect")
 	procViewMapWindowPoints     = viewUser32.NewProc("MapWindowPoints")
 	procViewIsWindowEnabled     = viewUser32.NewProc("IsWindowEnabled")
@@ -541,9 +542,13 @@ func (n *NativeView) statusInSight() bool {
 
 // controlCovered reports whether part of a control is out of sight: scrolled
 // outside the main window's client area, where the window there can still be
-// the main window's own title bar, or under another top-level window. Points
-// along its top, middle, and bottom are checked, corners included, as a window
-// over any part of a message can hide what it is about.
+// the main window's own title bar, under another top-level window, or under
+// another control of the main window, as the band the shell pins its primary
+// action on is while the view is scrolled (APP-009). A point counts as in
+// sight only where the window there is the control, one of its own, or the
+// main window, which a label lets the pointer through to. Points along its
+// top, middle, and bottom are checked, corners included, as a window over any
+// part of a message can hide what it is about.
 func (n *NativeView) controlCovered(control windows.Handle) bool {
 	var bounds, client viewRect
 	if r, _, _ := procViewGetWindowRect.Call(uintptr(control), uintptr(unsafe.Pointer(&bounds))); r == 0 {
@@ -559,12 +564,14 @@ func (n *NativeView) controlCovered(control windows.Handle) bool {
 			if x < client.Left || x >= client.Right || y < client.Top || y >= client.Bottom {
 				return true
 			}
-			hit := n.windowAtPoint(x, y)
+			hit := windows.Handle(n.windowAtPoint(x, y))
 			if hit == 0 {
 				return true
 			}
-			if root, _, _ := procViewGetAncestor.Call(hit, viewGARoot); windows.Handle(root) != n.parent {
-				return true
+			if hit != n.parent && hit != control {
+				if own, _, _ := procViewIsChild.Call(uintptr(control), uintptr(hit)); own == 0 {
+					return true
+				}
 			}
 			if x >= right {
 				break

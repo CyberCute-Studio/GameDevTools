@@ -70,6 +70,12 @@ const (
 	waClickActive   = 2
 	dlgcRadioButton = 0x0040
 
+	// vkLButton, vkRButton, and vkMButton are the mouse buttons' virtual-key
+	// codes, whose GetKeyState says whether each is held.
+	vkLButton = 0x01
+	vkRButton = 0x02
+	vkMButton = 0x04
+
 	sbVert          = 1
 	sbLineUp        = 0
 	sbLineDown      = 1
@@ -147,6 +153,7 @@ var (
 	procDefWindowProcW                = user32.NewProc("DefWindowProcW")
 	procDestroyWindow                 = user32.NewProc("DestroyWindow")
 	procSetWindowPos                  = user32.NewProc("SetWindowPos")
+	procSetWindowRgn                  = user32.NewProc("SetWindowRgn")
 	procShowWindow                    = user32.NewProc("ShowWindow")
 	procUpdateWindow                  = user32.NewProc("UpdateWindow")
 	procMoveWindow                    = user32.NewProc("MoveWindow")
@@ -173,6 +180,8 @@ var (
 	procSetFocus                      = user32.NewProc("SetFocus")
 	procGetFocus                      = user32.NewProc("GetFocus")
 	procIsChild                       = user32.NewProc("IsChild")
+	procGetKeyState                   = user32.NewProc("GetKeyState")
+	procGetMessagePos                 = user32.NewProc("GetMessagePos")
 	procIsWindow                      = user32.NewProc("IsWindow")
 	procIsWindowVisible               = user32.NewProc("IsWindowVisible")
 	procIsWindowEnabled               = user32.NewProc("IsWindowEnabled")
@@ -193,6 +202,7 @@ var (
 	procIsIconic                      = user32.NewProc("IsIconic")
 	procSelectObject                  = gdi32.NewProc("SelectObject")
 	procDeleteObject                  = gdi32.NewProc("DeleteObject")
+	procCreateRectRgn                 = gdi32.NewProc("CreateRectRgn")
 	procDragAcceptFiles               = shell32.NewProc("DragAcceptFiles")
 	procDragQueryFileW                = shell32.NewProc("DragQueryFileW")
 	procDragFinish                    = shell32.NewProc("DragFinish")

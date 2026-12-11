@@ -135,6 +135,15 @@ func (n *NativeView) NativeAction() {
 	n.startJob(start)
 }
 
+// NativeActionFeedback names the job section's progress, where Start Resize
+// explains a refusal and a job's start, for the shell to scroll into view once
+// the action has run: pressed where the shell pins it while the view is
+// scrolled (APP-009), the action leaves the job section, just below its place
+// in the view, beneath the band or above the window.
+func (n *NativeView) NativeActionFeedback() windows.Handle {
+	return n.jobStatus.Handle()
+}
+
 // NativeActionAvailable reports Start Resize unavailable while a job runs,
 // so the shell disables it until the job has finished.
 func (n *NativeView) NativeActionAvailable() bool {
@@ -156,6 +165,14 @@ func (n *NativeView) jobRequest() (jobStart, bool) {
 	}
 	if n.dispatcher == nil {
 		return refuse(ui.ErrorUnexpected, ui.ResizeJobUnavailable)
+	}
+	// An output name typed for the selected image applies to this job
+	// (RSZ-031): the field commits as it loses the focus, and starting a job
+	// need not move the focus, as commitJobFields describes. A name the field
+	// refuses stops the job, its message beside the field too, shown quietly
+	// as commitJobFields shows a field's, since the job section announces it.
+	if err := n.commitOutputName(false); err != nil {
+		return refuse(ui.ErrorValidation, err.Error())
 	}
 	if refusal := n.inventory.jobRefusal(); refusal != "" {
 		return refuse(ui.ErrorValidation, refusal)
@@ -290,9 +307,13 @@ func (n *NativeView) startJob(start jobStart) {
 	n.cancelButton.Focus()
 	n.outputFolder = ""
 	n.openButton.Enable(false)
+	// Showing the selection again cancels the preview being made, as no
+	// preview is made while a job runs (refreshPreview); the job waits for
+	// it to stop.
 	n.showSourceSelection(false)
+	previewStopped := n.previews.Stopped()
 	n.jobs.Add(1)
-	go n.runJob(ctx, active, start, n.run, n.inspector.check)
+	go n.runJob(ctx, active, start, previewStopped, n.run, n.inspector.check)
 }
 
 // runJob runs the job on its own goroutine — first checking again the
@@ -310,9 +331,21 @@ func (n *NativeView) startJob(start jobStart) {
 // that no longer hold: the GUI thread makes up its outcome
 // (jobFinish.unplanned). A panic that escapes the job is reported as its
 // failure rather than ending the process (NFR-021).
-func (n *NativeView) runJob(ctx context.Context, active *activeJob, start jobStart, run jobRunner, check inspectFunc) {
+//
+// Before it decodes anything, the job waits until previewStopped is closed:
+// the preview being made as it started was cancelled, but stops only at its
+// next read of its source, or once the part of its decode that reads nothing
+// more is done, and decoded beside the job's images it would take memory
+// their budget does not count (NFR-014). A preview that has not stopped
+// within the previewer's patience has its worker set aside, which ends the
+// wait, as does cancelling the job.
+func (n *NativeView) runJob(ctx context.Context, active *activeJob, start jobStart, previewStopped <-chan struct{}, run jobRunner, check inspectFunc) {
 	defer n.jobs.Done()
 	defer close(active.done)
+	select {
+	case <-previewStopped:
+	case <-ctx.Done():
+	}
 	var finish jobFinish
 	func() {
 		defer func() {

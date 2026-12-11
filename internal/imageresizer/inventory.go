@@ -68,6 +68,10 @@ type SourceItem struct {
 	Detail    string
 	Info      decode.Info
 	Inspected bool
+	// OutputName is the base file name, without an extension, the user gave
+	// the item's result in place of its own (RSZ-031), or "" for its own, as
+	// ParseOutputName gives it.
+	OutputName string
 	// Result is what the last resize job reported for the item while InJob
 	// is set: the item was one of that job's sources. Its row and detail then
 	// show the job's state and result (RSZ-043, RSZ-046) instead of the
@@ -79,19 +83,23 @@ type SourceItem struct {
 	key string
 }
 
-// RowText is the source-list row: the file name, the upright source
-// dimensions once they are known, and the status (RSZ-005) — the job's state
-// for the item once a job included it (RSZ-043), in words, never by color
-// alone (UX-005).
+// RowText is the source-list row: the file name, with the output name the
+// user gave it (RSZ-031), the upright source dimensions once they are known,
+// and the status (RSZ-005) — the job's state for the item once a job included
+// it (RSZ-043), in words, never by color alone (UX-005).
 func (s SourceItem) RowText() string {
 	status := s.Status.Label()
 	if s.InJob {
 		status = stateLabel(s.Result.State)
 	}
-	if s.Status == StatusReady {
-		return fmt.Sprintf(ui.SourceListReadyFormat, s.Name, ui.FormatDimensions(s.Info.Width, s.Info.Height), status)
+	name := s.Name
+	if s.OutputName != "" {
+		name = fmt.Sprintf(ui.SourceListNamedFormat, s.Name, s.OutputName)
 	}
-	return fmt.Sprintf(ui.SourceListFormat, s.Name, status)
+	if s.Status == StatusReady {
+		return fmt.Sprintf(ui.SourceListReadyFormat, name, ui.FormatDimensions(s.Info.Width, s.Info.Height), status)
+	}
+	return fmt.Sprintf(ui.SourceListFormat, name, status)
 }
 
 // DetailText explains the item's status below the full path: the decoded
@@ -245,6 +253,18 @@ func (v *Inventory) IndexOf(id uint64) (index int, ok bool) {
 	if index == len(v.items) || v.items[index].ID != id {
 		return -1, false
 	}
+	return index, true
+}
+
+// SetOutputName gives the item with the given ID the output name, as
+// ParseOutputName gives it, "" for the item's own, and returns its index; ok
+// is false when no listed item has the ID.
+func (v *Inventory) SetOutputName(id uint64, name string) (index int, ok bool) {
+	index, ok = v.IndexOf(id)
+	if !ok {
+		return -1, false
+	}
+	v.items[index].OutputName = name
 	return index, true
 }
 
@@ -428,4 +448,52 @@ func (v *Inventory) claim(path string, summary *AddSummary) (uint64, string, boo
 func (v *Inventory) allocateID() uint64 {
 	v.nextID++
 	return v.nextID
+}
+
+// errOutputNameCharacters and errOutputNameLength are ParseOutputName's
+// refusals, the messages the Output file name field shows; the field keeps
+// room for the longest of outputNameRefusals.
+var (
+	errOutputNameCharacters = errors.New(ui.OutputNameCharacters)
+	errOutputNameLength     = fmt.Errorf(ui.OutputNameTooLong, output.MaxNameLength)
+	outputNameRefusals      = []error{errOutputNameCharacters, errOutputNameLength}
+)
+
+// ParseOutputName converts the Output file name field's text into the output
+// name a source's result takes (RSZ-031): the text without the spaces around
+// it, and without a .png, .jpg, or .jpeg extension typed at its end, as the
+// extension always follows the output format — or "" when that leaves
+// nothing, for the source's own name. A name output.ValidateName refuses is
+// refused with the message to show beside the field (UX-003).
+func ParseOutputName(input string) (string, error) {
+	name := strings.TrimSpace(input)
+	if extension := filepath.Ext(name); extensionFormat(strings.ToLower(extension)) != decode.FormatUnknown {
+		name = strings.TrimSpace(strings.TrimSuffix(name, extension))
+	}
+	if name == "" {
+		return "", nil
+	}
+	switch err := output.ValidateName(name); {
+	case errors.Is(err, output.ErrNameCharacter):
+		return "", errOutputNameCharacters
+	case errors.Is(err, output.ErrNameLength):
+		return "", errOutputNameLength
+	case err != nil:
+		return "", err
+	}
+	return name, nil
+}
+
+// outputNameCause says in a few words why ParseOutputName refused a name, for
+// the warning that the refused text was not kept once the Output file name
+// field moved on to another image: the refusal's own advice is about the
+// field's text, which the field no longer shows.
+func outputNameCause(err error) string {
+	switch {
+	case errors.Is(err, errOutputNameCharacters):
+		return ui.OutputNameCharactersCause
+	case errors.Is(err, errOutputNameLength):
+		return ui.OutputNameTooLongCause
+	}
+	return err.Error()
 }

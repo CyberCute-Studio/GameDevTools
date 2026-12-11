@@ -18,7 +18,7 @@ import (
 const (
 	// Version is the release's version, as major.minor.patch. The Windows
 	// resources carry it, so run go generate ./cmd/gamedevtools after changing it.
-	Version = "1.1.0"
+	Version = "1.2.0"
 	// Publisher is the company the executable's version resource names.
 	Publisher = "CyberCute Studio"
 	// Copyright is the executable's legal copyright line.
@@ -27,7 +27,7 @@ const (
 
 // Date is the time every file in the ZIP is stamped with, so that building
 // the same source twice gives the same bytes. Update it with Version.
-var Date = time.Date(2026, time.November, 26, 0, 0, 0, 0, time.UTC)
+var Date = time.Date(2026, time.December, 10, 0, 0, 0, 0, time.UTC)
 
 // PackagedDocuments names the files in the packaging folder that ship beside
 // the executable. scripts/verify-package.ps1 checks for the same list.

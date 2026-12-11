@@ -3,7 +3,9 @@
 package imageresizer
 
 import (
+	"context"
 	"errors"
+	"image"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -82,6 +84,9 @@ func newNativeViewForTest(t *testing.T, store *settings.Store, value *settings.S
 		t.Fatal(err)
 	}
 	view := NewNativeView(manager, options)
+	// Previews are made but never delivered, so they add nothing to the test
+	// dispatchers' queues; the preview tests deliver their own.
+	view.previews = newPreviewer(func(context.Context, string) (*image.NRGBA, error) { return nil, nil }, func(previewResult) {})
 	if err := view.NativeCreate(parent); err != nil {
 		t.Fatal(err)
 	}
@@ -402,11 +407,12 @@ func TestNativeViewLayoutStacksRadiosAndExpandsForMessages(t *testing.T) {
 	narrow := view.NativeHeight(400, scale, measure)
 	wide := view.NativeHeight(600, scale, measure)
 	// Two extra radio rows (2 × 26 = 52) in the options section, three
-	// stacked source buttons instead of one row (3×36 + 2×8 − 36 = 88), and
-	// two stacked job buttons instead of one row (2×36 + 8 − 36 = 44) at the
-	// narrow width.
-	if narrow != wide+184 {
-		t.Fatalf("stacked rows should add 184: narrow = %d, wide = %d", narrow, wide)
+	// stacked source buttons instead of one row (3×36 + 2×8 − 36 = 88), two
+	// stacked job buttons instead of one row (2×36 + 8 − 36 = 44), and the
+	// preview below the source list instead of beside it (8 + 160 = 168) at
+	// the narrow width.
+	if narrow != wide+352 {
+		t.Fatalf("stacked rows should add 352: narrow = %d, wide = %d", narrow, wide)
 	}
 
 	baseline := view.NativeHeight(600, scale, measure)

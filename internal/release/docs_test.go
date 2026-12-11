@@ -459,7 +459,7 @@ func TestUserGuideNamesTheApplicationsControls(t *testing.T) {
 		ui.CaptureModeFreeRectangle, ui.CaptureModePresetRectangle, ui.CaptureModeFullDisplay,
 		ui.DisplayLabel, ui.GlobalShortcutLabel, ui.OutputFolderLabel, ui.JPEGQualityLabel,
 		ui.SelectionWidthLabel, ui.SelectionHeightLabel,
-		ui.SourceImagesLabel, ui.SourcePathLabel,
+		ui.SourceImagesLabel, ui.SourcePathLabel, ui.SourceOutputNameLabel,
 		ui.PresetNameLabel, ui.PresetWidthLabel, ui.PresetHeightLabel, ui.PresetResizeModeLabel,
 		ui.AddImagesAction, ui.RemoveSelectedAction, ui.ClearListAction,
 		ui.StartResizeAction, ui.CancelResizeAction, ui.OpenOutputFolderAction,

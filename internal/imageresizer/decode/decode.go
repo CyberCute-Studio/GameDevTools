@@ -218,9 +218,11 @@ var releaseMemory = debug.FreeOSMemory
 // heap.
 const heapAllocsMetric = "/gc/heap/allocs:bytes"
 
-// heapAllocated returns the bytes allocated on the heap since the process
-// started, or 0 if the runtime does not report them.
-func heapAllocated() uint64 {
+// HeapAllocated returns the bytes allocated on the heap since the process
+// started, or 0 if the runtime does not report them. A caller compares it
+// before and after a decode, as Inspect does, to tell whether the decode
+// allocated enough to be worth handing back at once.
+func HeapAllocated() uint64 {
 	sample := []metrics.Sample{{Name: heapAllocsMetric}}
 	metrics.Read(sample)
 	if sample[0].Value.Kind() != metrics.KindUint64 {
@@ -240,9 +242,9 @@ func heapAllocated() uint64 {
 // decoded in memory (NFR-014). A source rejected from its header, or that
 // fails before the decoder allocates its pixels, skips the collection.
 func Inspect(ctx context.Context, path string) (Info, error) {
-	before := heapAllocated()
+	before := HeapAllocated()
 	info, _, err := load(ctx, path, false, MaxDecodedBytes)
-	if heapAllocated()-before >= releaseThreshold {
+	if HeapAllocated()-before >= releaseThreshold {
 		releaseMemory()
 	}
 	return info, err

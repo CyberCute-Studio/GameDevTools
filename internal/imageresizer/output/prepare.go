@@ -2,8 +2,8 @@
 //
 // Prepare maps every source of a job to one destination in the job's
 // output folder before anything is written. A destination keeps the
-// source's base file name with the extension of the encoded format
-// (RSZ-023): Keep Source Format encodes each source as its detected content
+// source's base file name, or the name the user gave the source instead
+// (RSZ-031), with the extension of the encoded format (RSZ-023): Keep Source Format encodes each source as its detected content
 // format, so a JPEG saved with a .png extension becomes a .jpg output
 // (RSZ-022).
 //
@@ -243,6 +243,9 @@ var (
 	// numbered name it may take was already used, by this item's search or
 	// an earlier one with the same name.
 	ErrNoUnusedName = fmt.Errorf("no unused output file name was found among the numbered names _2 to _%d", maxSuffix)
+	// ErrNameCharacter and ErrNameLength are the causes ValidateName reports.
+	ErrNameCharacter = errors.New(`the output name contains a character no file name may hold: a control character or one of \ / : * ? " < > |`)
+	ErrNameLength    = fmt.Errorf("the output name is longer than the %d characters that leave room for an extension in a file name", MaxNameLength)
 
 	// ErrFolderEmpty, ErrFolderText, ErrFolderNotAbsolute, ErrFolderRoot,
 	// and ErrFolderName are the causes ValidateFolder reports.
@@ -343,6 +346,35 @@ func ValidateFolder(folder string) error {
 	return nil
 }
 
+// MaxNameLength is the longest output name ValidateName accepts, in UTF-16
+// code units: the longest file name Windows file systems accept less the
+// four of the longest extension a result takes, .png or .jpg.
+const MaxNameLength = maxNameLength - 4
+
+// ValidateName checks an output name the user gave a source (Source.Name): a
+// base file name, without an extension, that is not empty, holds none of the
+// characters Windows forbids in a file name — the control characters below
+// 0x20, the separators \ and /, which would name another folder, the colon,
+// which NTFS reads as naming a stream of a file, and * ? " < > | — and leaves
+// room for the extension within MaxNameLength. Windows keeps every other name as
+// written once an extension follows it: a trailing space or period is then
+// inside the name, and a name Windows opens as a device, as Windows 10 opens
+// NUL.png, is planned as taken, with ReasonDevice, as a source's own name is.
+func ValidateName(name string) error {
+	if name == "" {
+		return errors.New("the output name is empty")
+	}
+	for _, character := range name {
+		if character < 0x20 || strings.ContainsRune(`\/:*?"<>|`, character) {
+			return ErrNameCharacter
+		}
+	}
+	if units := nameUnits(name); units > MaxNameLength {
+		return ErrNameLength
+	}
+	return nil
+}
+
 // CleanFolder is the form of an output folder's path that Prepare creates
 // and plans into.
 func CleanFolder(folder string) string { return pathform.Clean(folder) }
@@ -406,6 +438,10 @@ func foldCase(text string) string {
 type Source struct {
 	// Path is the absolute source path, as listed in the source inventory.
 	Path string
+	// Name is the base file name, without an extension, the user gave the
+	// source's result in place of the source's own (RSZ-031), or "" for the
+	// source's own. Prepare refuses one ValidateName refuses.
+	Name string
 	// Format is the detected content format, from the source's decode.Info.
 	// Keep Source Format encodes the result in this format.
 	Format decode.Format
@@ -503,7 +539,8 @@ type Reason uint8
 
 const (
 	// ReasonNone means the item writes its natural destination: the source
-	// base name with the output format's extension.
+	// base name, or the name the user gave the source (Source.Name), with the
+	// output format's extension.
 	ReasonNone Reason = iota
 	// ReasonExists means a file, folder, or link already exists at the
 	// natural destination.
@@ -777,6 +814,11 @@ func validateRequest(request Request) error {
 func validateSource(source Source) error {
 	if err := validateFile(source.Path); err != nil {
 		return err
+	}
+	if source.Name != "" {
+		if err := ValidateName(source.Name); err != nil {
+			return err
+		}
 	}
 	if source.Format != decode.FormatPNG && source.Format != decode.FormatJPEG {
 		return fmt.Errorf("the content format is %v, not PNG or JPEG", source.Format)
@@ -1123,10 +1165,14 @@ func (p *planner) plan() ([]Item, error) {
 			return nil, kindError(KindCanceled, "plan outputs", err)
 		}
 		format := EncodedFormat(p.format, source.Format)
+		base := source.Name
+		if base == "" {
+			base = stem(p.listed[index].resolved)
+		}
 		item := Item{
 			Source:      source.Path,
 			Format:      format,
-			Destination: pathform.Join(p.folder, stem(p.listed[index].resolved)+Extension(format)),
+			Destination: pathform.Join(p.folder, base+Extension(format)),
 			DuplicateOf: -1,
 		}
 		resolved, err := p.natural(index, &item)
@@ -1174,8 +1220,9 @@ func (p *planner) natural(index int, item *Item) (bool, error) {
 	// The source's own name is checked, not the destination's: stem drops a
 	// colon after the name's last period with the extension, so photo.png:alt
 	// would give photo.png. The output folder holds no colon, so a stream the
-	// path names is the source name's.
-	if source := pathform.Base(p.listed[index].resolved); namesStream(pathform.Join(p.folder, source)) {
+	// path names is the source name's. A name the user gave the source holds
+	// no colon (ValidateName), and the source's own name is then not used.
+	if source := pathform.Base(p.listed[index].resolved); p.sources[index].Name == "" && namesStream(pathform.Join(p.folder, source)) {
 		// The destination's path key is no listed path's, though writing it
 		// would add a stream to the file before the colon, and every numbered
 		// name would too.
@@ -1584,10 +1631,13 @@ func stem(resolved string) string {
 // UTF-8 but is one code unit, as is any other byte that is not valid UTF-8,
 // which Windows receives as U+FFFD.
 func tooLong(name string) bool {
-	if len(name) <= maxNameLength {
-		// Neither UTF-8 nor WTF-8 takes fewer bytes than UTF-16 code units.
-		return false
-	}
+	// Neither UTF-8 nor WTF-8 takes fewer bytes than UTF-16 code units.
+	return len(name) > maxNameLength && nameUnits(name) > maxNameLength
+}
+
+// nameUnits returns the number of UTF-16 code units a name takes, as tooLong
+// counts them.
+func nameUnits(name string) int {
 	units := 0
 	for rest := name; rest != ""; {
 		character, size := utf8.DecodeRuneInString(rest)
@@ -1596,10 +1646,7 @@ func tooLong(name string) bool {
 			size = 3
 		}
 		units += utf16.RuneLen(character)
-		if units > maxNameLength {
-			return true
-		}
 		rest = rest[size:]
 	}
-	return false
+	return units
 }

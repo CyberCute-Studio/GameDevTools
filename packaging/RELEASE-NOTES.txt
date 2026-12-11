@@ -1,15 +1,27 @@
 CyberCute Dev Tools - Release Notes
 ===================================
 
-Version 1.1.0 - release candidate
+Version 1.2.0 - release candidate
 ---------------------------------
 
-This version adds automatic updates. Like 1.0.0, it is published for Windows
+This version keeps Start Resize in reach, previews the selected image, and lets
+you name each resized image. Like 1.0.0 and 1.1.0, it is published for Windows
 11 on Arm only, and it is a release candidate: the final validation is still
 open, and the checks listed under "Not yet verified" have not been run. Checks
 that drive the application with real mouse and keyboard input were run by
 script on an earlier build, 1.0.0's release candidate, as the x64 executable
 under emulation on Windows 11 on Arm, rather than by a person.
+
+New in 1.2.0
+
+- Start Capture and Start Resize stay at the top of the window once the view
+  is scrolled far enough that they would leave it, so you can start without
+  scrolling back up. Their place in the Tab order does not change.
+- The Image Resizer shows a preview of the selected image beside the Source
+  images list, or below it in a narrow window.
+- Output file name gives the selected image's result another name. The output
+  format still decides the extension, and the collision policy applies to the
+  name as to any other. An image without one keeps its source's name.
 
 New in 1.1.0
 
@@ -40,6 +52,8 @@ Image Resizer
 - Stretch, Fit, and Crop to Fill, with reusable presets.
 - Keep Source Format, PNG, or JPEG output, with transparency kept in PNG and
   flattened against a color you choose in JPEG.
+- A preview of the selected image, and an output name of your own for any
+  image.
 - Rename, Skip, or confirmed Overwrite when a file already exists. Source images
   are never modified or overwritten.
 - Progress, cancellation, and a result for every file. One bad file never stops
@@ -79,8 +93,6 @@ These have not been run, so this version makes no claim about them:
   rotated displays, and unplugging a display during a selection. None of these
   has run on real displays. Automated checks cover the calculations for all but
   rotated displays, which have none.
-- A folder updating itself from a published release: this is the first
-  version with the update, and no newer one has been published to update to.
 - A clean machine, a real screen reader, the contrast themes switched on, a real
   sign-out during a job, and a run with network adapters off.
 - A person confirming that the keyboard focus is visible on every control. The

@@ -1,8 +1,8 @@
 # CyberCute Dev Tools — Implementation Plan
 
 **Document status:** Living document\
-**Version:** 1.17\
-**Last updated:** 2026-11-26\
+**Version:** 1.18\
+**Last updated:** 2026-12-10\
 **Source requirements:** [PRD.md](PRD.md)\
 **Overall status:** In Progress
 
@@ -34,8 +34,9 @@ Each numbered item represents exactly one PR. Items are listed in implementation
 | M2 — Image Resizer module | 19–27 | In Progress |
 | M3 — Cross-cutting quality and hardening | 28–36 | In Progress |
 | M4 — Distribution and release | 37–46 | In Progress |
+| M5 — Improvements after the first release | 47 | In Progress |
 
-37 of the 46 items are Done. The nine still open, and what each waits on:
+37 of the 47 items are Done. The ten still open, and what each waits on:
 
 | Item | Status | Waits on |
 |---|---|---|
@@ -48,6 +49,7 @@ Each numbered item represents exactly one PR. Items are listed in implementation
 | REL-02 | In Progress | Manual check M1, the clean-machine walkthrough of the documentation |
 | UX-01 | In Progress | Its pull request's review and merge |
 | REL-03 | Blocked | The blockers its Notes list |
+| RSZ-10 | In Progress | Its pull request's review and merge, and the 1.2.0 pre-release |
 
 The manual checks are listed in [docs/testing.md](docs/testing.md#manual-pre-release-checks), and REL-03 runs them.
 
@@ -408,7 +410,21 @@ The manual checks are listed in [docs/testing.md](docs/testing.md#manual-pre-rel
 
 **M4 exit criteria:** The exact distributable artifact passes all release-blocking acceptance criteria, documentation matches behavior, every prior item is Done, and no unresolved P0 gap remains.
 
-## 9. Requirement coverage map
+## 9. Milestone M5 — Improvements after the first release
+
+**Milestone status:** In Progress — RSZ-10 is In Progress\
+**Goal:** Add the features the project owner asks for after the first release, each with the pre-release that carries it.
+
+47. **RSZ-10 — Keep the primary action in reach, preview the selected image, and name each output; publish 1.2.0**
+    - **Status:** In Progress | **PR:** [#50](https://github.com/CyberCute-Studio/GameDevTools/pull/50) | **Depends on:** REL-05
+    - **Requirements:** APP-009, RSZ-031, RSZ-051, AC-R16; RSZ-005, RSZ-023, and UX-003, UX-006 for the new controls.
+    - **Deliver:** The shell's primary action pinned on a band at the top of the window, in every module, once its place scrolls out of view, with the tab order unchanged and a control focused beneath the band scrolled out from under it; a preview of the first selected source image beside the source list, below it in a narrow window, made off the GUI thread one at a time; an Output file name field for the one selected image, whose name the row shows, the job's planner uses with the encoded format's extension, and the collision policies treat as a source's own; and the 1.2.0 GitHub pre-release for Windows on Arm, tagged on the merged commit, carrying the arm64 ZIP and its checksum file.
+    - **Verify:** Run the whole suite and the package checks; look at both modules scrolled and unscrolled, the preview of PNG, JPEG, transparent, and oriented images, and a renamed output on screen; build the arm64 ZIP from the merged commit twice with identical bytes and pass `scripts/verify-package.ps1` on it on Windows on Arm; publish v1.2.0 and confirm that the published ZIP and checksum file are the ones built.
+    - **Notes:** Started by explicit request: the project owner asked for Start Resize to stay reachable while scrolled, a preview of the selected source, and an output file name for every source, with a release after, and chose the pinned action in every module, the preview as a pane always shown beside the list, the name typed without its extension for the selected image, and 1.2.0 as a pre-release for Windows on Arm (PRD 1.14). REL-03's blockers still hold for a full release.
+
+**M5 exit criteria:** Each item's pull request is merged with CI green and its pre-release published and verified.
+
+## 10. Requirement coverage map
 
 This map is a planning aid, not a replacement for requirement references on individual items. Update it whenever items are split or requirements change. [docs/traceability.md](docs/traceability.md) has the per-requirement record of evidence and status.
 
@@ -416,9 +432,11 @@ This map is a planning aid, not a replacement for requirement references on indi
 |---|---|---|
 | APP-001 through APP-005 | FND-03, FND-04, SCR-09, QLT-02; second-launch fixes in REL-02A and REL-02C, and a second launch during an update in REL-05 | QLT-04, REL-03 |
 | APP-006 through APP-008 | REL-05 | REL-05 |
+| APP-009 | RSZ-10 | RSZ-10 |
 | PRESET-001 through PRESET-008 | FND-06, FND-07, SCR-01, RSZ-01 | QLT-02, QLT-04 |
 | SCR-001 through SCR-069 | SCR-01 through SCR-10; SCR-015 in QLT-01; output-folder and finalization fixes in QLT-03A and QLT-03B; shared folder rule in QLT-03C; capture-result, startup-conflict, toolbar, second-launch, and display-selection fixes in REL-02A; removed-display, temporary-name, status, shortcut, quality-field, and result-delivery fixes in REL-02B; shortcut, dialog, overlay-activation, and toolbar fixes in REL-02C; Explorer and restore races in REL-02D | SCR-11, QLT-04, QLT-04A, REL-03 |
 | RSZ-001 through RSZ-050 | RSZ-01 through RSZ-08; output-folder fix in QLT-03C; Open Output Folder race in REL-02D | RSZ-09, QLT-04, REL-03 |
+| RSZ-031, RSZ-051 | RSZ-10 | RSZ-10 |
 | SET-001 through SET-007 | FND-04, FND-06, module settings items, QLT-02, QLT-03; maximized-window fix in REL-02A | QLT-04, REL-03 |
 | UX-001 through UX-010 | FND-05 and all feature UI items; the dark theme in UX-01 | QLT-01, QLT-04 |
 | NFR-001 through NFR-004 | SCR-02, REL-01; the arm64 target in REL-04 | QLT-04, QLT-04A, REL-03 |
@@ -428,9 +446,10 @@ This map is a planning aid, not a replacement for requirement references on indi
 | TECH-001 through TECH-010 | FND-01 through FND-06, SCR-02 through SCR-04, RSZ-03 through RSZ-07, REL-01 | QLT-03, QLT-04, REL-03 |
 | Screenshot acceptance AC-S01 through AC-S12 | SCR-04 through SCR-10; capture-result and startup-conflict fixes in REL-02A; shortcut-status and removed-display fixes in REL-02B | SCR-11, QLT-04, QLT-04A, REL-03 |
 | Resizer acceptance AC-R01 through AC-R15 | RSZ-03 through RSZ-08 | RSZ-09, QLT-04, REL-03 |
+| Resizer acceptance AC-R16 | RSZ-10 | RSZ-10 |
 | Shared acceptance AC-A01 through AC-A06 | FND-04, SCR-09, RSZ-07, RSZ-08, QLT-01 through QLT-03; the update in REL-05 | QLT-04, REL-03, REL-05 |
 
-## 10. Change log
+## 11. Change log
 
 | Version | Date | Change |
 |---|---|---|
@@ -452,3 +471,4 @@ This map is a planning aid, not a replacement for requirement references on indi
 | 1.15 | 2026-11-26 | REL-04: marked Done, as its pull request merged with CI green and the published v1.0.0 pre-release passed its Verify step; recorded the results. |
 | 1.16 | 2026-11-26 | Inserted REL-05 for the automatic update the project owner asked for (PRD 1.13), with the 1.1.0 pre-release that carries it. |
 | 1.17 | 2026-11-26 | REL-05: marked Done, as its pull request merged with CI green and the published v1.1.0 pre-release passed its Verify step, a release folder updating itself to it among them; recorded the results. |
+| 1.18 | 2026-12-10 | Added milestone M5 for the improvements after the first release, with RSZ-10: the primary action pinned while scrolled, the preview of the selected image, an output name for each image, and the 1.2.0 pre-release that carries them (PRD 1.14). |
