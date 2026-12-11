@@ -1,8 +1,8 @@
 # CyberCute Dev Tools — Implementation Plan
 
 **Document status:** Living document\
-**Version:** 1.18\
-**Last updated:** 2026-12-10\
+**Version:** 1.19\
+**Last updated:** 2026-12-11\
 **Source requirements:** [PRD.md](PRD.md)\
 **Overall status:** In Progress
 
@@ -34,9 +34,9 @@ Each numbered item represents exactly one PR. Items are listed in implementation
 | M2 — Image Resizer module | 19–27 | In Progress |
 | M3 — Cross-cutting quality and hardening | 28–36 | In Progress |
 | M4 — Distribution and release | 37–46 | In Progress |
-| M5 — Improvements after the first release | 47 | In Progress |
+| M5 — Improvements after the first release | 47–48 | In Progress |
 
-37 of the 47 items are Done. The ten still open, and what each waits on:
+37 of the 48 items are Done. The eleven still open, and what each waits on:
 
 | Item | Status | Waits on |
 |---|---|---|
@@ -49,7 +49,8 @@ Each numbered item represents exactly one PR. Items are listed in implementation
 | REL-02 | In Progress | Manual check M1, the clean-machine walkthrough of the documentation |
 | UX-01 | In Progress | Its pull request's review and merge |
 | REL-03 | Blocked | The blockers its Notes list |
-| RSZ-10 | In Progress | Its pull request's review and merge, and the 1.2.0 pre-release |
+| RSZ-10 | In Progress | The 1.2.0 pre-release, built once RSZ-10A is merged |
+| RSZ-10A | In Progress | Its pull request's review and merge |
 
 The manual checks are listed in [docs/testing.md](docs/testing.md#manual-pre-release-checks), and REL-03 runs them.
 
@@ -412,7 +413,7 @@ The manual checks are listed in [docs/testing.md](docs/testing.md#manual-pre-rel
 
 ## 9. Milestone M5 — Improvements after the first release
 
-**Milestone status:** In Progress — RSZ-10 is In Progress\
+**Milestone status:** In Progress — RSZ-10 and RSZ-10A are In Progress\
 **Goal:** Add the features the project owner asks for after the first release, each with the pre-release that carries it.
 
 47. **RSZ-10 — Keep the primary action in reach, preview the selected image, and name each output; publish 1.2.0**
@@ -421,6 +422,13 @@ The manual checks are listed in [docs/testing.md](docs/testing.md#manual-pre-rel
     - **Deliver:** The shell's primary action pinned on a band at the top of the window, in every module, once its place scrolls out of view, with the tab order unchanged and a control focused beneath the band scrolled out from under it; a preview of the first selected source image beside the source list, below it in a narrow window, made off the GUI thread one at a time; an Output file name field for the one selected image, whose name the row shows, the job's planner uses with the encoded format's extension, and the collision policies treat as a source's own; and the 1.2.0 GitHub pre-release for Windows on Arm, tagged on the merged commit, carrying the arm64 ZIP and its checksum file.
     - **Verify:** Run the whole suite and the package checks; look at both modules scrolled and unscrolled, the preview of PNG, JPEG, transparent, and oriented images, and a renamed output on screen; build the arm64 ZIP from the merged commit twice with identical bytes and pass `scripts/verify-package.ps1` on it on Windows on Arm; publish v1.2.0 and confirm that the published ZIP and checksum file are the ones built.
     - **Notes:** Started by explicit request: the project owner asked for Start Resize to stay reachable while scrolled, a preview of the selected source, and an output file name for every source, with a release after, and chose the pinned action in every module, the preview as a pane always shown beside the list, the name typed without its extension for the selected image, and 1.2.0 as a pre-release for Windows on Arm (PRD 1.14). REL-03's blockers still hold for a full release.
+
+48. **RSZ-10A — Build with go1.27.5 for the standard-library fixes RSZ-10's release found**
+    - **Status:** In Progress | **PR:** — | **Depends on:** RSZ-10
+    - **Requirements:** NFR-033, TECH-007.
+    - **Deliver:** `go.mod` pinning the go1.27.5 toolchain, which fixes the six Go standard-library vulnerabilities the 1.2.0 release candidate's scan found in go1.27.4, and the README, third-party notices, and privacy record naming it.
+    - **Verify:** Scan the go1.27.5 build in binary mode and the windows/arm64 and windows/amd64 builds in source mode with govulncheck, run the whole suite and the package checks, and confirm that CI's toolchain check passes on the release executable.
+    - **Notes:** RSZ-10's Verify step scanned the 1.2.0 release candidate, built from RSZ-10's merged commit with go1.27.4, and found GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051, and GO-2026-7052, which the update check's HTTP client and JSON decoding reach; the published 1.1.0 has them too. The project owner chose to move to go1.27.5 before publishing 1.2.0 rather than publish the candidate. The candidate was not published, and 1.2.0 is built from this item's merged commit.
 
 **M5 exit criteria:** Each item's pull request is merged with CI green and its pre-release published and verified.
 
@@ -442,8 +450,8 @@ This map is a planning aid, not a replacement for requirement references on indi
 | NFR-001 through NFR-004 | SCR-02, REL-01; the arm64 target in REL-04 | QLT-04, QLT-04A, REL-03 |
 | NFR-010 through NFR-014 | SCR-11, RSZ-07, RSZ-09 | QLT-04, QLT-04A, REL-03 |
 | NFR-020 through NFR-024 | FND-04, SCR-10, RSZ-05 through RSZ-07, QLT-02 | QLT-04, REL-03 |
-| NFR-030 through NFR-033 | FND-04 and feature implementations; the update's network access and folder in REL-05 | QLT-03, QLT-04, REL-05 |
-| TECH-001 through TECH-010 | FND-01 through FND-06, SCR-02 through SCR-04, RSZ-03 through RSZ-07, REL-01 | QLT-03, QLT-04, REL-03 |
+| NFR-030 through NFR-033 | FND-04 and feature implementations; the update's network access and folder in REL-05; the go1.27.5 toolchain in RSZ-10A | QLT-03, QLT-04, REL-05 |
+| TECH-001 through TECH-010 | FND-01 through FND-06, SCR-02 through SCR-04, RSZ-03 through RSZ-07, REL-01, RSZ-10A | QLT-03, QLT-04, REL-03 |
 | Screenshot acceptance AC-S01 through AC-S12 | SCR-04 through SCR-10; capture-result and startup-conflict fixes in REL-02A; shortcut-status and removed-display fixes in REL-02B | SCR-11, QLT-04, QLT-04A, REL-03 |
 | Resizer acceptance AC-R01 through AC-R15 | RSZ-03 through RSZ-08 | RSZ-09, QLT-04, REL-03 |
 | Resizer acceptance AC-R16 | RSZ-10 | RSZ-10 |
@@ -472,3 +480,4 @@ This map is a planning aid, not a replacement for requirement references on indi
 | 1.16 | 2026-11-26 | Inserted REL-05 for the automatic update the project owner asked for (PRD 1.13), with the 1.1.0 pre-release that carries it. |
 | 1.17 | 2026-11-26 | REL-05: marked Done, as its pull request merged with CI green and the published v1.1.0 pre-release passed its Verify step, a release folder updating itself to it among them; recorded the results. |
 | 1.18 | 2026-12-10 | Added milestone M5 for the improvements after the first release, with RSZ-10: the primary action pinned while scrolled, the preview of the selected image, an output name for each image, and the 1.2.0 pre-release that carries them (PRD 1.14). |
+| 1.19 | 2026-12-11 | Inserted RSZ-10A, the move to go1.27.5 for the standard-library vulnerabilities RSZ-10's release candidate scan found; RSZ-10's 1.2.0 pre-release is built once it is merged. |

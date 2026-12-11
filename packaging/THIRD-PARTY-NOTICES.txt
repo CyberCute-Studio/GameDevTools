@@ -1,6 +1,6 @@
 CyberCute Dev Tools includes the following third-party software.
 
-The Go standard library and runtime (go1.27.4), including the vendored
+The Go standard library and runtime (go1.27.5), including the vendored
 golang.org/x/net/dns/dnsmessage, and golang.org/x/sys (v0.47.0) are each
 distributed under this license:
 
