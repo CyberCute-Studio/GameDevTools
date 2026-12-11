@@ -424,7 +424,7 @@ The manual checks are listed in [docs/testing.md](docs/testing.md#manual-pre-rel
     - **Notes:** Started by explicit request: the project owner asked for Start Resize to stay reachable while scrolled, a preview of the selected source, and an output file name for every source, with a release after, and chose the pinned action in every module, the preview as a pane always shown beside the list, the name typed without its extension for the selected image, and 1.2.0 as a pre-release for Windows on Arm (PRD 1.14). REL-03's blockers still hold for a full release.
 
 48. **RSZ-10A — Build with go1.27.5 for the standard-library fixes RSZ-10's release found**
-    - **Status:** In Progress | **PR:** — | **Depends on:** RSZ-10
+    - **Status:** In Progress | **PR:** [#51](https://github.com/CyberCute-Studio/GameDevTools/pull/51) | **Depends on:** RSZ-10
     - **Requirements:** NFR-033, TECH-007.
     - **Deliver:** `go.mod` pinning the go1.27.5 toolchain, which fixes the six Go standard-library vulnerabilities the 1.2.0 release candidate's scan found in go1.27.4, and the README, third-party notices, and privacy record naming it.
     - **Verify:** Scan the go1.27.5 build in binary mode and the windows/arm64 and windows/amd64 builds in source mode with govulncheck, run the whole suite and the package checks, and confirm that CI's toolchain check passes on the release executable.
