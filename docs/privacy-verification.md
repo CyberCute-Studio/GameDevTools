@@ -39,7 +39,7 @@ Results below were recorded on 2026-11-21:
 |---|---|
 | OS | Windows 11 Home 26H2, build 26300 (ARM64) |
 | Device | HP OmniBook 5 Laptop 14-he0xxx, Snapdragon X Plus X1P42100, 32 GB RAM |
-| Go | go1.27.4 windows/arm64, the toolchain `go.mod` pins; the audit's package and symbol checks examined the windows/amd64 release target, and since REL-04 examine windows/arm64 as well |
+| Go | go1.27.4 windows/arm64, the toolchain `go.mod` pinned then, which since RSZ-10A pins go1.27.5; the audit's package and symbol checks examined the windows/amd64 release target, and since REL-04 examine windows/arm64 as well |
 | Vulnerability scanner | govulncheck v1.10.0, database updated 2026-11-11 |
 
 ## Offline operation
@@ -124,7 +124,7 @@ The application also reads `%APPDATA%\GameDevTools\settings.json`, the settings 
 | Component | Version | License | Why it is used |
 |---|---|---|---|
 | `golang.org/x/sys` | v0.47.0 | BSD-3-Clause | Win32 bindings for the native windows, capture, clipboard, and file operations; the stack decision is in [ADR-0001](adr/0001-native-windows-stack.md) |
-| Go standard library and runtime | go1.27.4 | BSD-3-Clause | Linked into the executable; includes the packages it vendors from `golang.org/x/net`, `golang.org/x/crypto`, and `golang.org/x/text`, which `net`, `net/http`, and `crypto/tls` import for the update check and the same license covers |
+| Go standard library and runtime | go1.27.5 | BSD-3-Clause | Linked into the executable; includes the packages it vendors from `golang.org/x/net`, `golang.org/x/crypto`, and `golang.org/x/text`, which `net`, `net/http`, and `crypto/tls` import for the update check and the same license covers |
 | JPEG test fixtures | Go 1.26.5 distribution | BSD-3-Clause | Test data only, with the license in [`internal/imageresizer/decode/testdata/LICENSE-go`](../internal/imageresizer/decode/testdata/LICENSE-go) |
 
 There is no other module, no cgo, and no unjustified dependency to remove. The BSD-3-Clause license requires its notice to accompany binary distributions, so the REL-01 package carries the Go and `x/sys` notices in `THIRD-PARTY-NOTICES.txt`, and `release.TestNoticesCarryTheLinkedLicenses` fails if the Go license text is missing from it.
@@ -136,6 +136,8 @@ There is no other module, no cgo, and no unjustified dependency to remove. The B
 | Symbol scan of the windows/amd64 build, go1.27.4 with `x/sys` v0.47.0 | No vulnerabilities found |
 | Symbol scan of the windows/arm64 build, go1.27.4 with `x/sys` v0.47.0 | No vulnerabilities found |
 | Binary scan of the published 1.1.0 arm64 executable, with the update check's `net/http` and `crypto/tls`, database updated 2026-11-24 (REL-05) | No vulnerabilities found |
+| Binary scan of the 1.2.0 arm64 release candidate, built with go1.27.4, database updated 2026-12-10 (RSZ-10A) | Six Go standard-library findings, which a source scan shows the update check's HTTP client and JSON decoding reach: GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051, and GO-2026-7052, each a denial of service or a proxy connection pooled under the wrong authority, and each fixed in go1.27.5. The candidate was not published; `go.mod` moved to go1.27.5. The published 1.1.0 has them too |
+| Binary scan of the windows/arm64 build, and source scans of the windows/arm64 and windows/amd64 builds, go1.27.5 with `x/sys` v0.47.0, database updated 2026-12-10 (RSZ-10A) | No vulnerabilities found |
 
 Before this item, the release was built with Go 1.24.0, a release line Go no longer supports, and `x/sys` v0.38.0 carried GO-2026-5024 (CVE-2026-39824), an integer overflow in `windows.NewNTUnicodeString`. The application never called that function and it was not linked, so the application was not affected. The fixed `x/sys` releases need `go 1.25.0` or newer in `go.mod`, so the module moved to `go 1.25.0` with `x/sys` v0.47.0, the newest release that does not need Go 1.26.
 
@@ -144,7 +146,7 @@ Before this item, the release was built with Go 1.24.0, a release line Go no lon
 | Finding | Fix |
 |---|---|
 | A screenshot copied to the clipboard could be uploaded by Windows clipboard sync when the user had it on, against NFR-031. | Each copy carries a zero `CanUploadToCloudClipboard` marker and stays in the local history. |
-| The release was built with Go 1.24.0, which no longer receives security fixes. | `go.mod` pins the go1.27.4 toolchain, and a CI step fails if the release executable was built with any other. |
+| The release was built with Go 1.24.0, which no longer receives security fixes. | `go.mod` pins the go1.27.5 toolchain, and a CI step fails if the release executable was built with any other. |
 | `x/sys` v0.38.0 carried GO-2026-5024, in a function the application does not link. | Moved to `x/sys` v0.47.0 and `go 1.25.0`. |
 | Reveal in Explorer ran `explorer.exe` by its bare name, which Windows looks up through a search path that can include the application's and the current folder. | It now runs Explorer by its full path in the Windows folder. |
 | Reveal in Explorer passed a file saved under an extended-length or device output folder to Explorer as written. The shell's parser refuses that spelling, so Explorer would not select the file. | It names the file by its ordinary drive or UNC spelling whenever that spelling reaches the same file. |

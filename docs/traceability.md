@@ -203,7 +203,7 @@ SCR-069 is Pass on the project owner's decision that Open Folder opens File Expl
 | NFR-030 | P0 | Works locally and offline | QLT-03, REL-05 | `app.TestCoreWorkflowsRunOffline`, `update.TestLatestGivesUpPromptlyWithoutANetwork` | Pass | M6 |
 | NFR-031 | P0 | No account, telemetry, or upload; the update is the one network access | QLT-03, REL-05 | `audit.TestApplicationLinksNoNetworkPackages`, `audit.TestExecutableServesNoConnection`, `audit.TestApplicationNamesOnlyReviewedEndpoints`, `update.TestLatestPicksTheNewestReleaseForThisArchitecture`, `screenshot/output.TestSetClipboardImageOptsOutOfCloudUploadOnly` | Pass | M7 |
 | NFR-032 | P0 | Files only at user-selected and own paths, and an update's folder | QLT-03, QLT-03B, QLT-03C, REL-05 | `audit.TestFileChangesStayAtReviewedSites`, `app.TestCoreWorkflowsRunOffline` | Pass |  |
-| NFR-033 | P0 | Dependencies inventoried and licenses reviewed | QLT-03 | `audit.TestDependenciesAreInventoried`, `release.TestNoticesCarryTheLinkedLicenses` | Pass |  |
+| NFR-033 | P0 | Dependencies inventoried and licenses reviewed | QLT-03, RSZ-10A | `audit.TestDependenciesAreInventoried`, `release.TestNoticesCarryTheLinkedLicenses` | Pass |  |
 
 ## Technical guardrails
 
@@ -215,7 +215,7 @@ SCR-069 is Pass on the project owner's decision that Open Folder opens File Expl
 | TECH-004 | P0 | Separate modules behind a shared shell | FND-03 | `shell.TestNavigatorPreservesModuleViewState`, `preset.TestLibrariesHaveIndependentNamespaces` | Pass |  |
 | TECH-005 | P0 | Heavy work runs off the GUI thread | FND-03, SCR-03, RSZ-03, RSZ-07 | `imageresizer.TestNativeViewStaysResponsiveDuringARealJob`, `capture.TestCaptureConcurrentCallsDoNotDeadlock`, `shell.TestDispatchQueueConcurrentPost` | Pass |  |
 | TECH-006 | P0 | Bounded, cancellation-aware concurrency | RSZ-07 | `job.TestRunBoundsWorkersAndMemory`, `job.TestRunCancellationKeepsCompletedResults` | Pass |  |
-| TECH-007 | P0 | Verified, maintained dependencies | FND-01, QLT-03 | `audit.TestDependenciesAreInventoried`, [privacy record](privacy-verification.md) | Pass |  |
+| TECH-007 | P0 | Verified, maintained dependencies | FND-01, QLT-03, RSZ-10A | `audit.TestDependenciesAreInventoried`, [privacy record](privacy-verification.md) | Pass |  |
 | TECH-008 | P0 | Documented, versioned settings format | FND-04 | `settings.TestStoreMigrationFixture`, `app.TestOpenSessionUpgradesEverySettingsFormat` | Pass |  |
 | TECH-009 | P0 | Automated test coverage | FND-02, SCR-11, RSZ-09, REL-02 | `preset.TestValidationBoundaries`, `resize.TestPlanFitProperties`, `imageresizer/output.TestPrepareNeverOverwritesASource`, `settings.TestStoreMigrationFixture`, `job.TestRunIsolatesItemFailures`, `capture.TestCaptureExactPresetOnEveryDisplayAndAcrossBoundaries` | **Partial** | QLT-04A: mixed-DPI capture has not run |
 | TECH-010 | P1 | Executable needs no Go toolchain | FND-02, REL-01 | `app.TestReleaseExecutableRunsAsStandardUserAndExitsCleanly`, [ADR-0002](adr/0002-product-identity-and-distribution.md) | Pass | M1 |
